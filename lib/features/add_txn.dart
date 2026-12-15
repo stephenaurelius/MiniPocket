@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/i18n.dart';
 import '../core/icons.dart';
+import '../core/money.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../domain/calc.dart';
@@ -24,7 +25,9 @@ class AddTxnPage extends ConsumerStatefulWidget {
 class _AddTxnPageState extends ConsumerState<AddTxnPage> {
   final amount = TextEditingController();
   final note = TextEditingController();
+  final toAmt = TextEditingController();
   late TxType type;
+  String? currency;
   int? accountId;
   int? toAccountId;
   int? categoryId;
@@ -42,6 +45,9 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
     if (e != null) {
       amount.text = e.amount == e.amount.roundToDouble() ? e.amount.toStringAsFixed(0) : e.amount.toString();
       note.text = e.note;
+      if (e.toAmount != null) {
+        toAmt.text = e.toAmount == e.toAmount!.roundToDouble() ? e.toAmount!.toStringAsFixed(0) : e.toAmount.toString();
+      }
     }
   }
 
@@ -49,6 +55,7 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
   void dispose() {
     amount.dispose();
     note.dispose();
+    toAmt.dispose();
     super.dispose();
   }
 
@@ -74,12 +81,20 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
       snack(context, context.tr('err_to_account'));
       return;
     }
+    final curOf = ref.read(accountCurrencyProvider);
+    final s = ref.read(settingsProvider);
+    double? received;
+    if (type == TxType.transfer && curOf[accountId] != curOf[toAccountId]) {
+      received = parseAmount(toAmt.text);
+      received ??= v * rateBetween(curOf[accountId] ?? '', curOf[toAccountId] ?? '', s.rates, s.currency);
+    }
     final t = Txn(
       id: widget.edit?.id,
       type: type,
       amount: v,
       accountId: accountId!,
       toAccountId: type == TxType.transfer ? toAccountId : null,
+      toAmount: received,
       categoryId: type == TxType.transfer ? null : categoryId,
       note: note.text.trim(),
       date: date,
@@ -91,8 +106,22 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
   @override
   Widget build(BuildContext context) {
     final fmt = ref.watch(fmtProvider);
+    final fmtFor = ref.watch(fmtForProvider);
     final accounts = ref.watch(accountsProvider).value ?? [];
-    accountId ??= accounts.isEmpty ? null : accounts.first.id;
+    final curOf = ref.watch(accountCurrencyProvider);
+    final defCur = ref.watch(settingsProvider).currency;
+    final available = <String>[
+      if (curOf.containsValue(defCur)) defCur,
+      ...{...curOf.values}.where((c) => c != defCur),
+    ];
+    if (accountId == null && accounts.isNotEmpty) {
+      final first = accounts.where((a) => curOf[a.id] == defCur);
+      accountId = (first.isEmpty ? accounts.first : first.first).id;
+    }
+    currency ??= curOf[accountId] ?? defCur;
+    final cfmt = fmtFor(currency!);
+    final toCur = curOf[toAccountId];
+    final crossCurrency = type == TxType.transfer && toCur != null && toCur != currency;
     final color = typeColor(type);
     final parsed = parseAmount(amount.text);
     final cs = Theme.of(context).colorScheme;
@@ -137,7 +166,7 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
                 decoration: InputDecoration(
                   filled: false,
                   hintText: '0',
-                  prefixText: '${fmt.currency.symbol} ',
+                  prefixText: '${cfmt.currency.symbol} ',
                   prefixStyle: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: color),
                   border: InputBorder.none,
                 ),
@@ -145,16 +174,39 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
               AnimatedOpacity(
                 duration: const Duration(milliseconds: 200),
                 opacity: parsed == null ? 0 : 1,
-                child: Text(parsed == null ? ' ' : fmt.money(parsed),
+                child: Text(parsed == null ? ' ' : cfmt.money(parsed),
                     style: TextStyle(color: cs.onSurfaceVariant)),
               ),
             ]),
           ),
+          if (available.length > 1) ...[
+            const SizedBox(height: 16),
+            Text(context.tr('currency'), style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final c in available)
+                ChoiceChip(
+                  label: Text(c),
+                  selected: currency == c,
+                  onSelected: (_) => setState(() {
+                    currency = c;
+                    if (curOf[accountId] != c) {
+                      final m = accounts.where((a) => curOf[a.id] == c);
+                      accountId = m.isEmpty ? null : m.first.id;
+                      if (toAccountId == accountId) toAccountId = null;
+                    }
+                  }),
+                ),
+            ]),
+          ],
           const SizedBox(height: 22),
           Text(context.tr(type == TxType.transfer ? 'from_account' : 'account'),
               style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
-          AccountPicker(selectedId: accountId, onSelect: (i) => setState(() => accountId = i)),
+          AccountPicker(
+              selectedId: accountId,
+              currency: currency,
+              onSelect: (i) => setState(() => accountId = i)),
           if (type == TxType.transfer) ...[
             const SizedBox(height: 18),
             Text(context.tr('to_account'), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -163,6 +215,21 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
                 selectedId: toAccountId,
                 excludeId: accountId,
                 onSelect: (i) => setState(() => toAccountId = i)),
+            if (crossCurrency) ...[
+              const SizedBox(height: 14),
+              TextField(
+                controller: toAmt,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: amountFormatters,
+                decoration: InputDecoration(
+                  labelText: context.tr('received_amount'),
+                  prefixText: '${fmtFor(toCur).currency.symbol} ',
+                  helperText: parsed == null
+                      ? null
+                      : '\u2248 ${fmtFor(toCur).money(parsed * rateBetween(currency!, toCur, ref.watch(settingsProvider).rates, defCur))}',
+                ),
+              ),
+            ],
           ] else ...[
             const SizedBox(height: 18),
             Text(context.tr('category'), style: const TextStyle(fontWeight: FontWeight.w700)),
@@ -219,6 +286,9 @@ class _TxnDetail extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final fmt = ref.watch(fmtProvider);
+    final fmtFor = ref.watch(fmtForProvider);
+    final tfmt = fmtFor(t.currency);
+    final toCurrency = ref.watch(accountCurrencyProvider)[t.toAccountId];
     final cat = ref.watch(categoryMapProvider)[t.categoryId];
     final accs = ref.watch(accountMapProvider);
     final cs = Theme.of(context).colorScheme;
@@ -252,8 +322,10 @@ class _TxnDetail extends ConsumerWidget {
             isTransfer ? context.tr('transfer') : (cat == null ? context.tr('uncategorized') : context.nm(cat.name)),
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
-          Text(fmt.money(t.amount),
+          Text(tfmt.money(t.amount),
               style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: color)),
+          if (t.currency != fmt.currency.code)
+            Text('\u2248 ${fmt.money(t.converted)}', style: TextStyle(color: cs.onSurfaceVariant)),
           const SizedBox(height: 12),
           const Divider(),
           row(Icons.swap_vert_rounded, context.tr('type'), context.tr(t.type.name)),
@@ -263,6 +335,8 @@ class _TxnDetail extends ConsumerWidget {
           if (isTransfer)
             row(Icons.arrow_forward_rounded, context.tr('to_account'),
                 context.nm(accs[t.toAccountId]?.name ?? '-')),
+          if (isTransfer && t.toAmount != null && toCurrency != null)
+            row(Icons.south_east_rounded, context.tr('received_amount'), fmtFor(toCurrency).money(t.toAmount!)),
           if (t.note.isNotEmpty) row(Icons.notes_rounded, context.tr('note'), t.note),
           const SizedBox(height: 16),
           Row(children: [

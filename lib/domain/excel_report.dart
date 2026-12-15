@@ -89,7 +89,7 @@ Uint8List buildExcelReport({
   // ------------------------------------------------------------ Transactions
   final txRows = <List<Object?>>[
     [
-      for (final h in ['date', 'type', 'category', 'account', 'to_account', 'amount', 'note'])
+      for (final h in ['date', 'type', 'category', 'account', 'to_account', 'amount', 'currency', 'original_amount', 'note'])
         XCell(tr(h), XStyle.header)
     ],
     for (final t in sorted)
@@ -99,11 +99,13 @@ Uint8List buildExcelReport({
         t.type == TxType.transfer ? '' : catName(t.categoryId),
         accName(t.accountId),
         accName(t.toAccountId),
+        XCell(t.type == TxType.expense ? -t.converted : t.converted, XStyle.money),
+        t.currency,
         XCell(t.type == TxType.expense ? -t.amount : t.amount, XStyle.money),
         t.note,
       ],
   ];
-  final transactions = XSheet(tr('sheet_transactions'), txRows, colWidths: [18, 12, 22, 18, 18, 16, 36]);
+  final transactions = XSheet(tr('sheet_transactions'), txRows, colWidths: [18, 12, 22, 18, 18, 16, 10, 16, 36]);
 
   // ----------------------------------------------------------------- Monthly
   final monthlyName = tr('sheet_monthly');

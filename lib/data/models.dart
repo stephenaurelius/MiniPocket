@@ -11,6 +11,7 @@ class Account {
   final double initial;
   final int color;
   final String icon;
+  final String currency; // empty = follows the default currency
 
   const Account({
     this.id,
@@ -19,6 +20,7 @@ class Account {
     this.initial = 0,
     required this.color,
     required this.icon,
+    this.currency = '',
   });
 
   Map<String, Object?> toMap() => {
@@ -28,6 +30,7 @@ class Account {
         'initial': initial,
         'color': color,
         'icon': icon,
+        'currency': currency,
       };
 
   factory Account.fromMap(Map<String, Object?> m) => Account(
@@ -37,6 +40,7 @@ class Account {
         initial: _d(m['initial']),
         color: m['color'] as int,
         icon: m['icon'] as String,
+        currency: (m['currency'] as String?) ?? '',
       );
 }
 
@@ -75,12 +79,15 @@ class Category {
 class Txn {
   final int? id;
   final TxType type;
-  final double amount;
+  final double amount; // in the currency of [accountId]
   final int accountId;
   final int? toAccountId;
+  final double? toAmount; // amount received when the transfer crosses currencies
   final int? categoryId;
   final String note;
   final DateTime date;
+  final String currency; // runtime only: currency code of the account
+  final double rate; // runtime only: multiplier into the default currency
 
   const Txn({
     this.id,
@@ -88,20 +95,29 @@ class Txn {
     required this.amount,
     required this.accountId,
     this.toAccountId,
+    this.toAmount,
     this.categoryId,
     this.note = '',
     required this.date,
+    this.currency = '',
+    this.rate = 1,
   });
 
-  Txn copyWith({int? id, DateTime? date, bool clearId = false}) => Txn(
+  /// [amount] expressed in the default currency (for totals and charts).
+  double get converted => amount * rate;
+
+  Txn copyWith({int? id, DateTime? date, bool clearId = false, String? currency, double? rate}) => Txn(
         id: clearId ? null : (id ?? this.id),
         type: type,
         amount: amount,
         accountId: accountId,
         toAccountId: toAccountId,
+        toAmount: toAmount,
         categoryId: categoryId,
         note: note,
         date: date ?? this.date,
+        currency: currency ?? this.currency,
+        rate: rate ?? this.rate,
       );
 
   Map<String, Object?> toMap() => {
@@ -110,6 +126,7 @@ class Txn {
         'amount': amount,
         'account_id': accountId,
         'to_account_id': toAccountId,
+        'to_amount': toAmount,
         'category_id': categoryId,
         'note': note,
         'date': date.millisecondsSinceEpoch,
@@ -121,12 +138,12 @@ class Txn {
         amount: _d(m['amount']),
         accountId: m['account_id'] as int,
         toAccountId: m['to_account_id'] as int?,
+        toAmount: (m['to_amount'] as num?)?.toDouble(),
         categoryId: m['category_id'] as int?,
         note: (m['note'] as String?) ?? '',
         date: DateTime.fromMillisecondsSinceEpoch(m['date'] as int),
       );
 }
-
 class Budget {
   final int? id;
   final int? categoryId; // null = overall monthly budget

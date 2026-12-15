@@ -78,16 +78,21 @@ class CategoryGrid extends ConsumerWidget {
 }
 
 class AccountPicker extends ConsumerWidget {
-  const AccountPicker({super.key, required this.selectedId, required this.onSelect, this.excludeId});
+  const AccountPicker(
+      {super.key, required this.selectedId, required this.onSelect, this.excludeId, this.currency});
   final int? selectedId;
   final int? excludeId;
+  final String? currency; // only show accounts in this currency
   final ValueChanged<int> onSelect;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final accs = (ref.watch(accountsProvider).value ?? []).where((a) => a.id != excludeId).toList();
+    final curOf = ref.watch(accountCurrencyProvider);
+    final accs = (ref.watch(accountsProvider).value ?? [])
+        .where((a) => a.id != excludeId && (currency == null || curOf[a.id] == currency))
+        .toList();
     final bal = ref.watch(balancesProvider);
-    final fmt = ref.watch(fmtProvider);
+    final fmtFor = ref.watch(fmtForProvider);
     final cs = Theme.of(context).colorScheme;
     return SizedBox(
       height: 74,
@@ -113,7 +118,7 @@ class AccountPicker extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(context.nm(a.name), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  Text(fmt.money(bal[a.id] ?? 0),
+                  Text(fmtFor(a.currency).money(bal[a.id] ?? 0),
                       style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
                 ]),
               ]),

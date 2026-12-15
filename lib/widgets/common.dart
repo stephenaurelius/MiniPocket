@@ -256,7 +256,7 @@ class TxnTile extends ConsumerWidget {
       ),
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
       subtitle: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: Text('$sign${fmt.money(t.amount)}',
+      trailing: Text('$sign${ref.watch(fmtForProvider)(t.currency).money(t.amount)}',
           style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 15)),
     );
   }

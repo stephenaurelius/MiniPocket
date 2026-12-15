@@ -24,7 +24,7 @@ class HomePage extends ConsumerWidget {
     final all = ref.watch(txnsProvider).value ?? [];
     final month = ref.watch(selectedMonthProvider);
     final txns = ref.watch(monthTxnsProvider);
-    final balances = ref.watch(balancesProvider);
+    final balances = ref.watch(baseBalancesProvider);
     final total = balances.values.fold(0.0, (a, b) => a + b);
     final income = sumOf(txns, TxType.income);
     final expense = sumOf(txns, TxType.expense);
@@ -272,7 +272,7 @@ class _WeekChart extends ConsumerWidget {
     final days = [for (var i = 6; i >= 0; i--) today.subtract(Duration(days: i))];
     final values = [
       for (final d in days)
-        all.where((t) => t.type == TxType.expense && sameDay(t.date, d)).fold(0.0, (s, t) => s + t.amount)
+        all.where((t) => t.type == TxType.expense && sameDay(t.date, d)).fold(0.0, (s, t) => s + t.converted)
     ];
     final maxV = values.fold(0.0, (a, b) => a > b ? a : b);
     return BarChart(

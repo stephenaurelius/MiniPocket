@@ -21,7 +21,7 @@ List<Txn> inYear(Iterable<Txn> all, int year) =>
 
 double sumOf(Iterable<Txn> txns, TxType type) => txns
     .where((t) => t.type == type)
-    .fold(0.0, (s, t) => s + t.amount);
+    .fold(0.0, (s, t) => s + t.converted);
 
 /// category id (or -1 for uncategorised) -> total
 Map<int, double> byCategory(Iterable<Txn> txns, TxType type) {
@@ -29,7 +29,7 @@ Map<int, double> byCategory(Iterable<Txn> txns, TxType type) {
   for (final t in txns) {
     if (t.type != type) continue;
     final k = t.categoryId ?? -1;
-    out[k] = (out[k] ?? 0) + t.amount;
+    out[k] = (out[k] ?? 0) + t.converted;
   }
   return out;
 }
@@ -39,7 +39,7 @@ Map<int, double> byDay(Iterable<Txn> txns, TxType type) {
   final out = <int, double>{};
   for (final t in txns) {
     if (t.type != type) continue;
-    out[t.date.day] = (out[t.date.day] ?? 0) + t.amount;
+    out[t.date.day] = (out[t.date.day] ?? 0) + t.converted;
   }
   return out;
 }
@@ -55,7 +55,7 @@ Map<int, double> accountBalances(List<Account> accounts, Iterable<Txn> txns) {
       case TxType.transfer:
         b[t.accountId] = (b[t.accountId] ?? 0) - t.amount;
         if (t.toAccountId != null) {
-          b[t.toAccountId!] = (b[t.toAccountId!] ?? 0) + t.amount;
+          b[t.toAccountId!] = (b[t.toAccountId!] ?? 0) + (t.toAmount ?? t.amount);
         }
     }
   }
@@ -110,7 +110,7 @@ MonthSummary summarize(List<Txn> all, DateTime month, {DateTime? now}) {
   final days = sameMonth(month, today) ? today.day : daysInMonth(month);
   Txn? biggest;
   for (final t in m) {
-    if (t.type == TxType.expense && (biggest == null || t.amount > biggest.amount)) {
+    if (t.type == TxType.expense && (biggest == null || t.converted > biggest.converted)) {
       biggest = t;
     }
   }

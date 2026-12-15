@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:minipocket/core/strings_en.dart';
 import 'package:minipocket/core/strings_id.dart';
 import 'package:minipocket/core/xlsx.dart';
+import 'package:minipocket/core/money.dart';
+import 'package:minipocket/data/mmbak.dart';
 import 'package:minipocket/data/models.dart';
 import 'package:minipocket/domain/calc.dart';
 import 'package:minipocket/domain/excel_report.dart';
@@ -91,6 +93,47 @@ void main() {
     final ph = RegExp(r'\{\w+\}');
     stringsEn.forEach((k, v) {
       expect(ph.allMatches(stringsId[k]!).map((m) => m[0]).toSet(), ph.allMatches(v).map((m) => m[0]).toSet(), reason: k);
+    });
+  });
+
+  group('mmbak import', () {
+    test('maps accounts, currencies, categories and transfers', () {
+      final plan = planMmbak({
+        'CURRENCY': [
+          {'uid': 'c1', 'ISO': 'IDR', 'RATE': 1, 'IS_MAIN_CURRENCY': 1, 'IS_DEL': 0},
+          {'uid': 'c2', 'ISO': 'USD', 'RATE': 15000, 'IS_MAIN_CURRENCY': 0, 'IS_DEL': 0},
+        ],
+        'ASSETGROUP': [
+          {'uid': 'g1', 'ACC_GROUP_NAME': 'Cash', 'TYPE': 11},
+          {'uid': 'g2', 'ACC_GROUP_NAME': 'Bank', 'TYPE': 1},
+        ],
+        'ASSETS': [
+          {'uid': 'a1', 'NIC_NAME': 'Dollar', 'groupUid': 'g1', 'currencyUid': 'c2', 'IS_DEL': 0},
+          {'uid': 'a2', 'NIC_NAME': 'BCA', 'groupUid': 'g2', 'currencyUid': 'c1', 'IS_DEL': 0},
+        ],
+        'ZCATEGORY': [
+          {'uid': 'k1', 'NAME': 'Food', 'TYPE': 1, 'pUid': '0', 'C_IS_DEL': 0},
+        ],
+        'INOUTCOME': [
+          {
+            'uid': 't1', 'assetUid': 'a2', 'ctgUid': 'k1', 'toAssetUid': '', 'DO_TYPE': '1',
+            'ZMONEY': 50000, 'AMOUNT_ACCOUNT': 50000, 'ZDATE': 1700000000, 'WDATE': '2023-11-14 10:00:00',
+            'ZCONTENT': 'lunch', 'IS_DEL': 0,
+          },
+        ],
+      });
+      expect(plan.mainCurrency, 'IDR');
+      expect(plan.accounts.map((a) => a.currency).toSet(), {'USD', 'IDR'});
+      expect(plan.accounts.firstWhere((a) => a.name == 'Dollar').type, 'cash');
+      expect(plan.txns.single.type, TxType.expense);
+      expect(plan.txns.single.amount, 50000);
+    });
+
+    test('rateBetween converts through USD rates', () {
+      expect(rateBetween('USD', 'USD', {}, 'USD'), 1);
+      expect(rateBetween('', 'USD', {}, 'USD'), 1);
+      final r = rateBetween('USD', 'IDR', {'IDR': 0.0001}, 'IDR');
+      expect(r, closeTo(10000, 1e-6));
     });
   });
 }

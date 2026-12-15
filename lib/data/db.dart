@@ -33,16 +33,24 @@ class Repo {
 
   static Future<Repo> open({String? path}) async {
     final file = path ?? p.join(await getDatabasesPath(), 'minipocket.db');
-    final db = await openDatabase(file, version: 1, onCreate: (db, v) async {
+    final db = await openDatabase(file, version: 2,
+        onUpgrade: (db, from, to) async {
+          if (from < 2) {
+            await db.execute("ALTER TABLE accounts ADD COLUMN currency TEXT NOT NULL DEFAULT ''");
+            await db.execute('ALTER TABLE transactions ADD COLUMN to_amount REAL');
+          }
+        },
+        onCreate: (db, v) async {
       await db.execute('''CREATE TABLE accounts(
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, type TEXT NOT NULL,
-        initial REAL NOT NULL DEFAULT 0, color INTEGER NOT NULL, icon TEXT NOT NULL)''');
+        initial REAL NOT NULL DEFAULT 0, color INTEGER NOT NULL, icon TEXT NOT NULL,
+        currency TEXT NOT NULL DEFAULT '')''');
       await db.execute('''CREATE TABLE categories(
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, type INTEGER NOT NULL,
         icon TEXT NOT NULL, color INTEGER NOT NULL)''');
       await db.execute('''CREATE TABLE transactions(
         id INTEGER PRIMARY KEY AUTOINCREMENT, type INTEGER NOT NULL, amount REAL NOT NULL,
-        account_id INTEGER NOT NULL, to_account_id INTEGER, category_id INTEGER,
+        account_id INTEGER NOT NULL, to_account_id INTEGER, to_amount REAL, category_id INTEGER,
         note TEXT NOT NULL DEFAULT '', date INTEGER NOT NULL)''');
       await db.execute('CREATE INDEX idx_tx_date ON transactions(date)');
       await db.execute('''CREATE TABLE budgets(

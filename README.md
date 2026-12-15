@@ -8,7 +8,9 @@ A clean, offline money manager for Android built with Flutter.
 - Monthly navigation, search and filters
 - Stats with pie / bar / line charts; monthly summary
 - Budgets per category, recurring transactions
+- Multi-currency accounts grouped by type (Cash, Bank, Investment...), per-transaction currency, editable exchange rates
 - Export to Excel (.xlsx) with native charts; backup / restore
+- Import a Money Manager (Realbyte) `.mmbak` backup via Settings > Restore (replaces all data)
 - Currency selection; English and Indonesian; light / dark theme
 - Optional PIN and biometric lock; onboarding
 

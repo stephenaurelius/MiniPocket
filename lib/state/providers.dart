@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
@@ -8,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/money.dart';
 import '../data/db.dart';
+import '../data/mmbak.dart';
 import '../data/models.dart';
 import '../domain/calc.dart';
 
@@ -25,6 +27,7 @@ class Settings {
   final bool biometric;
   final int accent;
   final String? pinHash;
+  final Map<String, double> rates; // custom USD value of 1 unit per currency
 
   const Settings({
     required this.theme,
@@ -35,7 +38,17 @@ class Settings {
     required this.biometric,
     required this.accent,
     required this.pinHash,
+    this.rates = const {},
   });
+}
+
+Map<String, double> _loadRates(String? raw) {
+  if (raw == null) return const {};
+  try {
+    return (jsonDecode(raw) as Map).map((k, v) => MapEntry(k as String, (v as num).toDouble()));
+  } catch (_) {
+    return const {};
+  }
 }
 
 String hashPin(String pin) => sha256.convert(utf8.encode('minipocket:$pin')).toString();
@@ -56,6 +69,7 @@ class SettingsNotifier extends Notifier<Settings> {
       biometric: _p.getBool('biometric') ?? false,
       accent: _p.getInt('accent') ?? 0xFF0F9D7A,
       pinHash: _p.getString('pin'),
+      rates: _loadRates(_p.getString('rates')),
     );
   }
 
@@ -69,6 +83,7 @@ class SettingsNotifier extends Notifier<Settings> {
     int? accent,
     String? pinHash,
     bool clearPin = false,
+    Map<String, double>? rates,
   }) =>
       Settings(
         theme: theme ?? state.theme,
@@ -79,6 +94,7 @@ class SettingsNotifier extends Notifier<Settings> {
         biometric: biometric ?? state.biometric,
         accent: accent ?? state.accent,
         pinHash: clearPin ? null : (pinHash ?? state.pinHash),
+        rates: rates ?? state.rates,
       );
 
   void setTheme(ThemeMode m) {
@@ -94,6 +110,17 @@ class SettingsNotifier extends Notifier<Settings> {
   void setCurrency(String c) {
     _p.setString('currency', c);
     state = _copy(currency: c);
+  }
+
+  void setRate(String code, double? usd) {
+    final m = Map<String, double>.from(state.rates);
+    if (usd == null) {
+      m.remove(code);
+    } else {
+      m[code] = usd;
+    }
+    _p.setString('rates', jsonEncode(m));
+    state = _copy(rates: m);
   }
 
   void setAccent(int c) {
@@ -132,6 +159,12 @@ final fmtProvider = Provider<Fmt>((ref) {
   return Fmt(currencyByCode(s.currency), s.lang);
 });
 
+/// Formatter for any currency code; an empty code means the default currency.
+final fmtForProvider = Provider<Fmt Function(String)>((ref) {
+  final s = ref.watch(settingsProvider);
+  return (code) => Fmt(currencyByCode(code.isEmpty ? s.currency : code), s.lang);
+});
+
 class LockedNotifier extends Notifier<bool> {
   @override
   bool build() => ref.read(settingsProvider).lockEnabled;
@@ -162,9 +195,24 @@ FutureProvider<List<T>> _load<T>(Future<List<T>> Function(Repo) f) =>
 
 final accountsProvider = _load((r) => r.accounts());
 final categoriesProvider = _load((r) => r.categories());
-final txnsProvider = _load((r) => r.transactions());
+
 final budgetsProvider = _load((r) => r.budgets());
 final recurringsProvider = _load((r) => r.recurrings());
+
+/// Raw transactions with each account's currency and default-currency rate attached.
+final txnsProvider = FutureProvider<List<Txn>>((ref) async {
+  ref.watch(dataVersionProvider);
+  final raw = await ref.watch(repoProvider).transactions();
+  final accs = {for (final a in await ref.watch(accountsProvider.future)) a.id!: a};
+  final s = ref.watch(settingsProvider);
+  return [
+    for (final t in raw)
+      t.copyWith(
+        currency: (accs[t.accountId]?.currency ?? '').isEmpty ? s.currency : accs[t.accountId]!.currency,
+        rate: rateBetween(accs[t.accountId]?.currency ?? '', s.currency, s.rates, s.currency),
+      ),
+  ];
+});
 
 final accountMapProvider = Provider<Map<int, Account>>((ref) =>
     {for (final a in ref.watch(accountsProvider).value ?? <Account>[]) a.id!: a});
@@ -174,6 +222,26 @@ final categoryMapProvider = Provider<Map<int, Category>>((ref) =>
 
 final balancesProvider = Provider<Map<int, double>>((ref) => accountBalances(
     ref.watch(accountsProvider).value ?? [], ref.watch(txnsProvider).value ?? []));
+
+/// Currency code of every account (default currency when the account has none).
+final accountCurrencyProvider = Provider<Map<int, String>>((ref) {
+  final d = ref.watch(settingsProvider).currency;
+  return {
+    for (final a in ref.watch(accountsProvider).value ?? <Account>[])
+      a.id!: a.currency.isEmpty ? d : a.currency,
+  };
+});
+
+/// Balances converted into the default currency.
+final baseBalancesProvider = Provider<Map<int, double>>((ref) {
+  final s = ref.watch(settingsProvider);
+  final cur = ref.watch(accountCurrencyProvider);
+  final bal = ref.watch(balancesProvider);
+  return {
+    for (final e in bal.entries)
+      e.key: e.value * rateBetween(cur[e.key] ?? s.currency, s.currency, s.rates, s.currency),
+  };
+});
 
 class MonthNotifier extends Notifier<DateTime> {
   @override
@@ -288,6 +356,17 @@ class DataOps {
   Future<void> restoreJson(String json) async {
     await _r.restore(jsonDecode(json) as Map<String, dynamic>);
     _bump();
+  }
+
+  /// Imports a Money Manager .mmbak backup, replacing all data. Returns the parsed plan.
+  Future<MmbakPlan> importMmbak(Uint8List bytes) async {
+    final plan = await readMmbak(bytes);
+    await applyMmbakPlan(_r, plan);
+    final s = ref.read(settingsProvider.notifier);
+    if (plan.mainCurrency != null) s.setCurrency(plan.mainCurrency!);
+    plan.usdRates.forEach(s.setRate);
+    _bump();
+    return plan;
   }
 
   Future<void> resetAll() async {

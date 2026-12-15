@@ -50,6 +50,7 @@ const Map<String, String> stringsId = {
   'security': 'Keamanan', 'app_lock': 'Kunci aplikasi', 'app_lock_desc': 'Wajib PIN untuk membuka MiniPocket',
   'biometric': 'Gunakan biometrik', 'biometric_unavailable': 'Biometrik tidak tersedia di perangkat ini',
   'data': 'Data', 'backup': 'Cadangkan', 'backup_desc': 'Simpan semua data ke berkas JSON',
+  'original_amount': 'Jumlah asli', 'received_amount': 'Jumlah diterima', 'exchange_rates': 'Kurs mata uang', 'exchange_rates_desc': 'Kurs untuk mengonversi mata uang lain', 'exchange_rates_hint': 'Kurs bersifat perkiraan dan bekerja offline. Atur kurs sendiri untuk setiap mata uang yang dipakai akun Anda.', 'no_foreign_accounts': 'Belum ada akun dengan mata uang lain', 'tap_to_edit': 'Ketuk untuk mengubah',
   'restore': 'Pulihkan', 'restore_desc': 'Ganti data dari berkas cadangan',
   'restore_confirm': 'Memulihkan akan mengganti semua data saat ini. Lanjutkan?', 'restore_done': 'Data dipulihkan',
   'restore_failed': 'Berkas cadangan tidak dapat dibaca', 'reset_data': 'Hapus semua data',

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
@@ -9,6 +10,7 @@ import 'package:share_plus/share_plus.dart';
 import '../core/i18n.dart';
 import '../core/icons.dart';
 import '../core/money.dart';
+import '../data/mmbak.dart';
 import '../data/models.dart';
 import '../state/providers.dart';
 import '../widgets/common.dart';
@@ -98,6 +100,13 @@ class SettingsPage extends ConsumerWidget {
               subtitle: Text('${cur.code} · ${cur.name}'),
               trailing: Text(cur.symbol, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
               onTap: () => showCurrencyPicker(context, ref),
+            ),
+            ListTile(
+              leading: const Icon(Icons.currency_exchange_rounded),
+              title: Text(context.tr('exchange_rates')),
+              subtitle: Text(context.tr('exchange_rates_desc')),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ExchangeRatesPage())),
             ),
           ]),
         ),
@@ -194,7 +203,7 @@ class SettingsPage extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.account_balance_wallet_rounded),
             title: const Text('MiniPocket'),
-            subtitle: Text('${context.tr('version')} 1.0.0 · ${context.tr('offline_note')}'),
+            subtitle: Text('${context.tr('version')} 1.1.0 · ${context.tr('offline_note')}'),
           ),
         ),
       ]),
@@ -223,8 +232,12 @@ class SettingsPage extends ConsumerWidget {
     try {
       final pf = await FilePicker.pickFile();
       if (pf == null || pf.path == null) return;
-      final text = await File(pf.path!).readAsString();
-      await ref.read(opsProvider).restoreJson(text);
+      final bytes = await File(pf.path!).readAsBytes();
+      if (looksLikeMmbak(bytes)) {
+        await ref.read(opsProvider).importMmbak(bytes);
+      } else {
+        await ref.read(opsProvider).restoreJson(utf8.decode(bytes));
+      }
       if (context.mounted) snack(context, context.tr('restore_done'));
     } catch (e) {
       if (context.mounted) snack(context, context.tr('restore_failed'));
@@ -292,5 +305,65 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
         ),
       ]),
     );
+  }
+}
+
+class ExchangeRatesPage extends ConsumerWidget {
+  const ExchangeRatesPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(settingsProvider);
+    final accounts = ref.watch(accountsProvider).value ?? [];
+    final used = <String>{
+      for (final a in accounts)
+        if (a.currency.isNotEmpty && a.currency != s.currency) a.currency,
+    }.toList()
+      ..sort();
+    final def = currencyByCode(s.currency);
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('exchange_rates'))),
+      body: ListView(padding: const EdgeInsets.all(16), children: [
+        Text(context.tr('exchange_rates_hint'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        const SizedBox(height: 12),
+        if (used.isEmpty) EmptyView(icon: Icons.currency_exchange_rounded, title: context.tr('no_foreign_accounts')),
+        for (final code in used)
+          Card(
+            child: ListTile(
+              title: Text('1 $code'),
+              subtitle: Text(context.tr('tap_to_edit')),
+              trailing: Text(
+                  '${Fmt(def, s.lang).number(rateBetween(code, def.code, s.rates, def.code))} ${def.code}',
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
+              onTap: () => _edit(context, ref, code, def.code, rateBetween(code, def.code, s.rates, def.code)),
+            ),
+          ),
+      ]),
+    );
+  }
+
+  Future<void> _edit(BuildContext context, WidgetRef ref, String code, String defCode, double current) async {
+    final c = TextEditingController(text: current.toString());
+    final v = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('1 $code = ? $defCode'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(context.tr('cancel'))),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, double.tryParse(c.text.replaceAll(',', '.'))),
+              child: Text(context.tr('save'))),
+        ],
+      ),
+    );
+    if (v == null || v <= 0) return;
+    final s = ref.read(settingsProvider);
+    final defUsd = s.rates[defCode] ?? defaultUsdRates[defCode] ?? 1.0;
+    ref.read(settingsProvider.notifier).setRate(code, v * defUsd);
   }
 }

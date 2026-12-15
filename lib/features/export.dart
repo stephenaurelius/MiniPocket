@@ -32,7 +32,7 @@ class _ExportPageState extends ConsumerState<ExportPage> {
     final all = ref.read(txnsProvider).value ?? <Txn>[];
     final accounts = ref.read(accountsProvider).value ?? <Account>[];
     final cats = ref.read(categoriesProvider).value ?? <Category>[];
-    final balances = ref.read(balancesProvider);
+    final balances = ref.read(baseBalancesProvider);
     final l10n = L10n.of(context);
 
     late List<Txn> data;

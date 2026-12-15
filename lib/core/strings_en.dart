@@ -60,6 +60,7 @@ const Map<String, String> stringsEn = {
   'security': 'Security', 'app_lock': 'App lock', 'app_lock_desc': 'Require a PIN to open MiniPocket',
   'biometric': 'Use biometrics', 'biometric_unavailable': 'Biometrics unavailable on this device',
   'data': 'Data', 'backup': 'Backup', 'backup_desc': 'Save all data to a JSON file',
+  'original_amount': 'Original amount', 'received_amount': 'Received amount', 'exchange_rates': 'Exchange rates', 'exchange_rates_desc': 'Rates used to convert other currencies', 'exchange_rates_hint': 'Rates are approximate and work offline. Set your own rate for each currency used by your accounts.', 'no_foreign_accounts': 'No accounts use another currency yet', 'tap_to_edit': 'Tap to edit',
   'restore': 'Restore', 'restore_desc': 'Replace data from a backup file',
   'restore_confirm': 'Restoring replaces all current data. Continue?', 'restore_done': 'Data restored',
   'restore_failed': 'Could not read that backup file', 'reset_data': 'Erase all data',

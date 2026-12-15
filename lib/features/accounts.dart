@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/i18n.dart';
 import '../core/icons.dart';
+import '../core/money.dart';
 import '../core/theme.dart';
 import '../data/models.dart';
 import '../domain/calc.dart';
@@ -19,9 +20,11 @@ class AccountsPage extends ConsumerWidget {
     final cs = Theme.of(context).colorScheme;
     final accounts = ref.watch(accountsProvider).value ?? <Account>[];
     final balances = ref.watch(balancesProvider);
-    final total = accounts.fold(0.0, (s, a) => s + (balances[a.id] ?? 0));
-    final assets = accounts.fold(0.0, (s, a) => s + ((balances[a.id] ?? 0) > 0 ? balances[a.id]! : 0));
-    final debts = accounts.fold(0.0, (s, a) => s + ((balances[a.id] ?? 0) < 0 ? -balances[a.id]! : 0));
+    final fmtFor = ref.watch(fmtForProvider);
+    final base = ref.watch(baseBalancesProvider);
+    final total = accounts.fold(0.0, (s, a) => s + (base[a.id] ?? 0));
+    final assets = accounts.fold(0.0, (s, a) => s + ((base[a.id] ?? 0) > 0 ? base[a.id]! : 0));
+    final debts = accounts.fold(0.0, (s, a) => s + ((base[a.id] ?? 0) < 0 ? -base[a.id]! : 0));
 
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('accounts'))),
@@ -52,25 +55,37 @@ class AccountsPage extends ConsumerWidget {
           const SizedBox(height: 8),
           if (accounts.isEmpty)
             EmptyView(icon: Icons.account_balance_wallet_rounded, title: context.tr('no_accounts')),
-          for (var i = 0; i < accounts.length; i++)
-            FadeIn(
-              delay: i * 40,
-              child: Card(
-                child: ListTile(
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                  leading: CatAvatar(icon: iconFor(accounts[i].icon), color: Color(accounts[i].color)),
-                  title: Text(context.nm(accounts[i].name), style: const TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: Text(context.tr('acctype_${accounts[i].type}')),
-                  trailing: Text(fmt.money(balances[accounts[i].id] ?? 0),
-                      style: TextStyle(
-                          fontWeight: FontWeight.w800,
-                          fontSize: 15,
-                          color: (balances[accounts[i].id] ?? 0) < 0 ? kExpense : null)),
-                  onTap: () => Navigator.push(
-                      context, MaterialPageRoute(builder: (_) => AccountDetailPage(account: accounts[i]))),
-                ),
+          for (final k in accountTypes.keys)
+            if (accounts.any((a) => a.type == k)) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 14, 4, 6),
+                child: Row(children: [
+                  Icon(iconFor(k), size: 18, color: cs.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(
+                      child: Text(context.tr('acctype_$k'),
+                          style: TextStyle(fontWeight: FontWeight.w700, color: cs.onSurfaceVariant))),
+                  Text(fmt.money(accounts.where((x) => x.type == k).fold(0.0, (s, x) => s + (base[x.id] ?? 0))),
+                      style: TextStyle(fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
+                ]),
               ),
-            ),
+              for (final a in accounts.where((x) => x.type == k))
+                Card(
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                    leading: CatAvatar(icon: iconFor(a.icon), color: Color(a.color)),
+                    title: Text(context.nm(a.name), style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(a.currency.isEmpty ? fmt.currency.code : a.currency),
+                    trailing: Text(fmtFor(a.currency).money(balances[a.id] ?? 0),
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                            color: (balances[a.id] ?? 0) < 0 ? kExpense : null)),
+                    onTap: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => AccountDetailPage(account: a))),
+                  ),
+                ),
+            ],
         ],
       ),
     );
@@ -100,7 +115,6 @@ class AccountDetailPage extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final fmt = ref.watch(fmtProvider);
     final current = ref.watch(accountMapProvider)[account.id] ?? account;
     final bal = ref.watch(balancesProvider)[account.id] ?? 0;
     return Scaffold(
@@ -135,7 +149,7 @@ class AccountDetailPage extends ConsumerWidget {
                   Text(context.tr('balance'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
                   FittedBox(
                       fit: BoxFit.scaleDown,
-                      child: Text(fmt.money(bal), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800))),
+                      child: Text(ref.watch(fmtForProvider)(current.currency).money(bal), style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800))),
                 ]),
               ),
             ]),
@@ -167,6 +181,7 @@ class _AccountEditorState extends ConsumerState<_AccountEditor> {
   late final name = TextEditingController();
   late final initial = TextEditingController();
   String type = 'cash';
+  String currency = '';
   String icon = 'cash';
   int color = palette[7];
   bool inited = false;
@@ -179,8 +194,9 @@ class _AccountEditorState extends ConsumerState<_AccountEditor> {
     final e = widget.edit;
     if (e != null) {
       name.text = context.nm(e.name);
-      initial.text = e.initial == 0 ? '' : ref.read(fmtProvider).number(e.initial);
+      initial.text = e.initial == 0 ? '' : ref.read(fmtForProvider)(e.currency).number(e.initial);
       type = e.type;
+      currency = e.currency;
       icon = e.icon;
       color = e.color;
     }
@@ -204,7 +220,7 @@ class _AccountEditorState extends ConsumerState<_AccountEditor> {
     final ops = ref.read(opsProvider);
     final nav = Navigator.of(context);
     final keepName = e != null && e.name.startsWith('acc.') && n == context.nm(e.name) ? e.name : n;
-    await ops.saveAccount(Account(id: e?.id, name: keepName, type: type, initial: amt, color: color, icon: icon));
+    await ops.saveAccount(Account(id: e?.id, name: keepName, type: type, currency: currency, initial: amt, color: color, icon: icon));
     nav.pop();
   }
 
@@ -229,6 +245,19 @@ class _AccountEditorState extends ConsumerState<_AccountEditor> {
             controller: initial,
             keyboardType: const TextInputType.numberWithOptions(decimal: true, signed: true),
             decoration: InputDecoration(labelText: context.tr('initial_balance')),
+          ),
+          const SizedBox(height: 16),
+          Text(context.tr('currency'), style: TextStyle(color: cs.onSurfaceVariant)),
+          const SizedBox(height: 8),
+          DropdownButtonFormField<String>(
+            initialValue: currency.isEmpty ? ref.watch(fmtProvider).currency.code : currency,
+            items: [
+              for (final c in currencies)
+                DropdownMenuItem(value: c.code, child: Text('${c.code}  - ${c.name}')),
+            ],
+            onChanged: (v) => setState(() {
+              currency = v == ref.read(fmtProvider).currency.code ? '' : (v ?? '');
+            }),
           ),
           const SizedBox(height: 16),
           Text(context.tr('type'), style: TextStyle(color: cs.onSurfaceVariant)),

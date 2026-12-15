@@ -62,7 +62,7 @@ class RecurringPage extends ConsumerWidget {
                             ]),
                           ),
                           Text(
-                              '${r.type == TxType.expense ? '-' : '+'}${fmt.money(r.amount)}',
+                              '${r.type == TxType.expense ? '-' : '+'}${ref.watch(fmtForProvider)(accs[r.accountId]?.currency ?? '').money(r.amount)}',
                               style: TextStyle(fontWeight: FontWeight.w700, color: typeColor(r.type))),
                           Switch(
                             value: r.active,
@@ -132,8 +132,10 @@ class _RecurringEditorState extends ConsumerState<_RecurringEditor> {
   @override
   Widget build(BuildContext context) {
     final fmt = ref.watch(fmtProvider);
+    final fmtFor = ref.watch(fmtForProvider);
     final accounts = ref.watch(accountsProvider).value ?? [];
     accountId ??= accounts.isEmpty ? null : accounts.first.id;
+    final accCurrency = accounts.where((a) => a.id == accountId).map((a) => a.currency).firstOrNull ?? '';
     final editing = widget.edit != null;
 
     return Padding(
@@ -160,7 +162,7 @@ class _RecurringEditorState extends ConsumerState<_RecurringEditor> {
             controller: amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: amountFormatters,
-            decoration: InputDecoration(labelText: context.tr('amount'), prefixText: '${fmt.currency.symbol} '),
+            decoration: InputDecoration(labelText: context.tr('amount'), prefixText: '${fmtFor(accCurrency).currency.symbol} '),
           ),
           const SizedBox(height: 14),
           Text(context.tr('account'), style: const TextStyle(fontWeight: FontWeight.w700)),

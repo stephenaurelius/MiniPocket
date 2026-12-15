@@ -36,8 +36,46 @@ const currencies = <Currency>[
   Currency('ZAR', 'R', 'South African Rand'),
 ];
 
+/// Approximate USD value of one unit of each currency. Users can override these in Settings.
+const defaultUsdRates = <String, double>{
+  'USD': 1,
+  'IDR': 0.000061,
+  'EUR': 1.08,
+  'GBP': 1.27,
+  'JPY': 0.0065,
+  'SGD': 0.74,
+  'MYR': 0.22,
+  'AUD': 0.65,
+  'CAD': 0.73,
+  'CNY': 0.138,
+  'INR': 0.012,
+  'KRW': 0.00073,
+  'THB': 0.028,
+  'PHP': 0.0175,
+  'VND': 0.00004,
+  'CHF': 1.13,
+  'HKD': 0.128,
+  'NZD': 0.6,
+  'AED': 0.272,
+  'SAR': 0.267,
+  'BRL': 0.19,
+  'MXN': 0.055,
+  'TRY': 0.03,
+  'ZAR': 0.055,
+};
+
+double _usd(String code, Map<String, double> overrides) =>
+    overrides[code] ?? defaultUsdRates[code] ?? 1;
+
+/// Multiplier that turns an amount in [from] into [to]. An empty code means [defaultCode].
+double rateBetween(String from, String to, Map<String, double> overrides, String defaultCode) {
+  final f = from.isEmpty ? defaultCode : from;
+  final t = to.isEmpty ? defaultCode : to;
+  if (f == t) return 1;
+  return _usd(f, overrides) / _usd(t, overrides);
+}
 Currency currencyByCode(String code) =>
-    currencies.firstWhere((c) => c.code == code, orElse: () => currencies.first);
+    currencies.firstWhere((c) => c.code == code, orElse: () => Currency(code, code, code));
 
 /// Formats money for a currency and UI locale.
 class Fmt {
