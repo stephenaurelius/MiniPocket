@@ -1,0 +1,296 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+import '../core/i18n.dart';
+import '../core/icons.dart';
+import '../core/money.dart';
+import '../data/models.dart';
+import '../state/providers.dart';
+import '../widgets/common.dart';
+import '../widgets/pickers.dart';
+import 'budgets.dart';
+import 'export.dart';
+import 'lock.dart';
+import 'recurring.dart';
+
+class SettingsPage extends ConsumerWidget {
+  const SettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(settingsProvider);
+    final notifier = ref.read(settingsProvider.notifier);
+    final cs = Theme.of(context).colorScheme;
+    final cur = currencies.firstWhere((c) => c.code == s.currency, orElse: () => currencies.first);
+
+    void push(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('settings'))),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 40), children: [
+        SectionTitle(context.tr('appearance')),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(context.tr('theme'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: SegmentedButton<ThemeMode>(
+                  showSelectedIcon: false,
+                  segments: [
+                    ButtonSegment(value: ThemeMode.system, label: Text(context.tr('theme_system')), icon: const Icon(Icons.brightness_auto_rounded)),
+                    ButtonSegment(value: ThemeMode.light, label: Text(context.tr('theme_light')), icon: const Icon(Icons.light_mode_rounded)),
+                    ButtonSegment(value: ThemeMode.dark, label: Text(context.tr('theme_dark')), icon: const Icon(Icons.dark_mode_rounded)),
+                  ],
+                  selected: {s.theme},
+                  onSelectionChanged: (v) => notifier.setTheme(v.first),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(context.tr('accent_color'), style: const TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 10, runSpacing: 10, children: [
+                for (final c in palette)
+                  GestureDetector(
+                    onTap: () => notifier.setAccent(c),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: Color(c),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: s.accent == c ? cs.onSurface : Colors.transparent, width: 3),
+                      ),
+                    ),
+                  ),
+              ]),
+            ]),
+          ),
+        ),
+        SectionTitle(context.tr('general')),
+        Card(
+          child: Column(children: [
+            ListTile(
+              leading: const Icon(Icons.language_rounded),
+              title: Text(context.tr('language')),
+              trailing: SegmentedButton<String>(
+                showSelectedIcon: false,
+                style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                segments: const [
+                  ButtonSegment(value: 'en', label: Text('EN')),
+                  ButtonSegment(value: 'id', label: Text('ID')),
+                ],
+                selected: {s.lang},
+                onSelectionChanged: (v) => notifier.setLang(v.first),
+              ),
+            ),
+            ListTile(
+              leading: const Icon(Icons.payments_rounded),
+              title: Text(context.tr('currency')),
+              subtitle: Text('${cur.code} · ${cur.name}'),
+              trailing: Text(cur.symbol, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              onTap: () => showCurrencyPicker(context, ref),
+            ),
+          ]),
+        ),
+        SectionTitle(context.tr('manage')),
+        Card(
+          child: Column(children: [
+            ListTile(
+                leading: const Icon(Icons.category_rounded),
+                title: Text(context.tr('categories')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => push(const CategoriesPage())),
+            ListTile(
+                leading: const Icon(Icons.pie_chart_rounded),
+                title: Text(context.tr('budgets')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => push(const BudgetsPage())),
+            ListTile(
+                leading: const Icon(Icons.repeat_rounded),
+                title: Text(context.tr('recurring')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => push(const RecurringPage())),
+            ListTile(
+                leading: const Icon(Icons.table_chart_rounded),
+                title: Text(context.tr('export_excel')),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => push(const ExportPage())),
+          ]),
+        ),
+        SectionTitle(context.tr('security')),
+        Card(
+          child: Column(children: [
+            SwitchListTile(
+              secondary: const Icon(Icons.lock_rounded),
+              title: Text(context.tr('app_lock')),
+              subtitle: Text(context.tr('app_lock_desc')),
+              value: s.lockEnabled,
+              onChanged: (v) async {
+                if (v) {
+                  final pin = await showPinSetup(context);
+                  if (pin != null) notifier.enableLock(pin);
+                } else {
+                  notifier.disableLock();
+                }
+              },
+            ),
+            if (s.lockEnabled)
+              SwitchListTile(
+                secondary: const Icon(Icons.fingerprint_rounded),
+                title: Text(context.tr('biometric')),
+                value: s.biometric,
+                onChanged: (v) async {
+                  if (v) {
+                    final ok = await authenticateBiometric(context.tr('unlock_reason'));
+                    if (!ok) {
+                      if (context.mounted) snack(context, context.tr('biometric_unavailable'));
+                      return;
+                    }
+                  }
+                  notifier.setBiometric(v);
+                },
+              ),
+          ]),
+        ),
+        SectionTitle(context.tr('data')),
+        Card(
+          child: Column(children: [
+            ListTile(
+              leading: const Icon(Icons.backup_rounded),
+              title: Text(context.tr('backup')),
+              subtitle: Text(context.tr('backup_desc')),
+              onTap: () => _backup(context, ref),
+            ),
+            ListTile(
+              leading: const Icon(Icons.restore_rounded),
+              title: Text(context.tr('restore')),
+              subtitle: Text(context.tr('restore_desc')),
+              onTap: () => _restore(context, ref),
+            ),
+            ListTile(
+              leading: Icon(Icons.delete_forever_rounded, color: cs.error),
+              title: Text(context.tr('reset_data'), style: TextStyle(color: cs.error)),
+              onTap: () async {
+                final ok = await confirm(context, context.tr('reset_data'), context.tr('reset_confirm'),
+                    okLabel: context.tr('delete'));
+                if (!ok) return;
+                await ref.read(opsProvider).resetAll();
+                if (context.mounted) snack(context, context.tr('done'));
+              },
+            ),
+          ]),
+        ),
+        SectionTitle(context.tr('about')),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.account_balance_wallet_rounded),
+            title: const Text('MiniPocket'),
+            subtitle: Text('${context.tr('version')} 1.0.0 · ${context.tr('offline_note')}'),
+          ),
+        ),
+      ]),
+    );
+  }
+
+  Future<void> _backup(BuildContext context, WidgetRef ref) async {
+    try {
+      final json = await ref.read(opsProvider).backupJson();
+      final dir = await getTemporaryDirectory();
+      final d = DateTime.now();
+      final name =
+          'minipocket_backup_${d.year}${d.month.toString().padLeft(2, '0')}${d.day.toString().padLeft(2, '0')}.json';
+      final f = File('${dir.path}/$name');
+      await f.writeAsString(json, flush: true);
+      await SharePlus.instance.share(ShareParams(files: [XFile(f.path, mimeType: 'application/json')]));
+    } catch (e) {
+      if (context.mounted) snack(context, '$e');
+    }
+  }
+
+  Future<void> _restore(BuildContext context, WidgetRef ref) async {
+    final ok = await confirm(context, context.tr('restore'), context.tr('restore_confirm'),
+        okLabel: context.tr('restore'));
+    if (!ok) return;
+    try {
+      final pf = await FilePicker.pickFile();
+      if (pf == null || pf.path == null) return;
+      final text = await File(pf.path!).readAsString();
+      await ref.read(opsProvider).restoreJson(text);
+      if (context.mounted) snack(context, context.tr('restore_done'));
+    } catch (e) {
+      if (context.mounted) snack(context, context.tr('restore_failed'));
+    }
+  }
+}
+
+class CategoriesPage extends ConsumerStatefulWidget {
+  const CategoriesPage({super.key});
+  @override
+  ConsumerState<CategoriesPage> createState() => _CategoriesPageState();
+}
+
+class _CategoriesPageState extends ConsumerState<CategoriesPage> {
+  TxType type = TxType.expense;
+
+  @override
+  Widget build(BuildContext context) {
+    final cats = (ref.watch(categoriesProvider).value ?? <Category>[]).where((c) => c.type == type).toList();
+    return Scaffold(
+      appBar: AppBar(title: Text(context.tr('categories'))),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => showCategoryEditor(context, type: type),
+        child: const Icon(Icons.add_rounded),
+      ),
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<TxType>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: TxType.expense, label: Text(context.tr('expense'))),
+                ButtonSegment(value: TxType.income, label: Text(context.tr('income'))),
+              ],
+              selected: {type},
+              onSelectionChanged: (v) => setState(() => type = v.first),
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
+            itemCount: cats.length,
+            itemBuilder: (_, i) {
+              final c = cats[i];
+              return Card(
+                child: ListTile(
+                  leading: CatAvatar(icon: iconFor(c.icon), color: Color(c.color), size: 40),
+                  title: Text(context.nm(c.name), style: const TextStyle(fontWeight: FontWeight.w600)),
+                  onTap: () => showCategoryEditor(context, edit: c, type: type),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    onPressed: () async {
+                      final ok = await confirm(context, context.tr('delete'), context.tr('delete_category_confirm'),
+                          okLabel: context.tr('delete'));
+                      if (ok) await ref.read(opsProvider).deleteCategory(c.id!);
+                    },
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ]),
+    );
+  }
+}

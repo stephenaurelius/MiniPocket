@@ -1,0 +1,83 @@
+const Map<String, String> stringsEn = {
+  // general
+  'home': 'Home', 'transactions': 'Transactions', 'stats': 'Stats', 'statistics': 'Statistics',
+  'accounts': 'Accounts', 'settings': 'Settings', 'summary': 'Summary', 'budgets': 'Budgets',
+  'recurring': 'Recurring', 'export': 'Export', 'next': 'Next', 'get_started': 'Get started',
+  'cancel': 'Cancel', 'delete': 'Delete', 'edit': 'Edit', 'save': 'Save', 'new': 'New', 'add': 'Add',
+  'name': 'Name', 'search': 'Search', 'search_hint': 'Search notes, categories…', 'filters': 'Filters',
+  'clear': 'Clear', 'apply': 'Apply', 'type': 'Type', 'account': 'Account', 'category': 'Category',
+  'amount': 'Amount', 'date': 'Date', 'note': 'Note', 'undo': 'Undo', 'deleted': 'Deleted', 'done': 'Done',
+  'expense': 'Expense', 'income': 'Income', 'transfer': 'Transfer', 'uncategorized': 'Uncategorized',
+  'balance': 'Balance', 'net': 'Net', 'total': 'Total', 'share': 'Share', 'all': 'All', 'color': 'Color',
+  'duplicate': 'Duplicate', 'list_view': 'List', 'calendar_view': 'Calendar', 'month': 'Month',
+  'currency': 'Currency', 'language': 'Language', 'version': 'Version', 'value': 'Value', 'metric': 'Metric',
+  'report': 'Report', 'monthly': 'Monthly', 'yearly': 'Yearly', 'frequency': 'Frequency',
+  // transaction
+  'add_transaction': 'Add transaction', 'edit_transaction': 'Edit transaction',
+  'from_account': 'From account', 'to_account': 'To account',
+  'err_amount': 'Enter a valid amount', 'err_account': 'Select an account',
+  'err_to_account': 'Choose a different destination account', 'err_category': 'Select a category',
+  'err_name': 'Enter a name', 'delete_transaction': 'Delete transaction?',
+  'delete_confirm': 'This cannot be undone.', 'new_category': 'New category', 'edit_category': 'Edit category',
+  'no_transactions': 'No transactions yet', 'no_transactions_hint': 'Tap + to add your first one.',
+  // home
+  'total_balance': 'Total balance', 'last_7_days': 'Last 7 days', 'top_spending': 'Top spending',
+  'see_all': 'See all', 'recent': 'Recent transactions', 'export_excel': 'Export to Excel',
+  // budgets
+  'overall_budget': 'Overall budget', 'left': '{v} left', 'over_by': 'Over by {v}',
+  'no_budgets': 'No budgets yet', 'no_budgets_hint': 'Set monthly limits to keep spending in check.',
+  'add_budget': 'Add budget', 'edit_budget': 'Edit budget', 'monthly_limit': 'Monthly limit',
+  // recurring
+  'no_recurring': 'No recurring transactions', 'no_recurring_hint': 'Automate bills, salary and subscriptions.',
+  'freq_daily': 'Daily', 'freq_weekly': 'Weekly', 'freq_monthly': 'Monthly', 'freq_yearly': 'Yearly',
+  'next_on': 'Next: {d}', 'add_recurring': 'Add recurring', 'edit_recurring': 'Edit recurring',
+  'start_date': 'Start date', 'next_date': 'Next date',
+  // stats
+  'no_data': 'No data for this period', 'expense_by_category': 'Expenses by category',
+  'income_by_category': 'Income by category', 'income_vs_expense': 'Income vs expense',
+  'monthly_trend': 'Monthly trend', 'daily_trend': 'Daily trend',
+  // summary
+  'net_this_month': 'Net this month', 'savings_rate': 'Savings rate', 'avg_daily': 'Daily average spend',
+  'vs_last_month': 'Spending vs last month', 'biggest_expense': 'Biggest expense',
+  'month_history': 'Month history', 'net_trend': 'Net trend',
+  // export
+  'export_desc': 'Create an Excel report with summary, transactions, monthly totals and charts.',
+  'export_range': 'Period', 'this_month': 'This month', 'this_year': 'This year', 'all_time': 'All time',
+  'custom_range': 'Custom range…', 'export_share': 'Create & share', 'export_failed': 'Export failed',
+  'sheet_summary': 'Summary', 'sheet_transactions': 'Transactions', 'sheet_monthly': 'Monthly',
+  'sheet_accounts': 'Accounts', 'balance_by_account': 'Balance by account',
+  // accounts
+  'net_worth': 'Net worth', 'assets': 'Assets', 'liabilities': 'Liabilities', 'no_accounts': 'No accounts yet',
+  'add_account': 'Add account', 'edit_account': 'Edit account', 'initial_balance': 'Initial balance',
+  'delete_account': 'Delete account?',
+  'delete_account_confirm': 'All transactions in this account will be deleted too.',
+  'acctype_cash': 'Cash', 'acctype_bank': 'Bank', 'acctype_card': 'Card', 'acctype_ewallet': 'E-wallet',
+  'acctype_savings': 'Savings', 'acctype_invest': 'Investment',
+  // settings
+  'appearance': 'Appearance', 'theme': 'Theme', 'theme_system': 'System', 'theme_light': 'Light',
+  'theme_dark': 'Dark', 'accent_color': 'Accent color', 'general': 'General', 'manage': 'Manage',
+  'categories': 'Categories', 'delete_category_confirm': 'Transactions using it become uncategorized.',
+  'security': 'Security', 'app_lock': 'App lock', 'app_lock_desc': 'Require a PIN to open MiniPocket',
+  'biometric': 'Use biometrics', 'biometric_unavailable': 'Biometrics unavailable on this device',
+  'data': 'Data', 'backup': 'Backup', 'backup_desc': 'Save all data to a JSON file',
+  'restore': 'Restore', 'restore_desc': 'Replace data from a backup file',
+  'restore_confirm': 'Restoring replaces all current data. Continue?', 'restore_done': 'Data restored',
+  'restore_failed': 'Could not read that backup file', 'reset_data': 'Erase all data',
+  'reset_confirm': 'All data will be permanently erased.', 'about': 'About',
+  'offline_note': 'Your data stays on this device',
+  // lock
+  'enter_pin': 'Enter your PIN', 'wrong_pin': 'Wrong PIN, try again', 'create_pin': 'Create a 4-digit PIN',
+  'confirm_pin': 'Confirm your PIN', 'pin_mismatch': 'PINs did not match', 'use_biometric': 'Use biometrics',
+  'unlock_reason': 'Unlock MiniPocket',
+  // onboarding
+  'ob_title_1': 'Welcome to MiniPocket', 'ob_body_1': 'A clean, fast way to track every rupiah, dollar or euro.',
+  'ob_title_2': 'See where money goes', 'ob_body_2': 'Charts, budgets and monthly summaries, exportable to Excel.',
+  'ob_title_3': 'Make it yours', 'ob_body_3': 'Choose your language and currency. You can change them anytime.',
+  // default names
+  'cat.food': 'Food & Drinks', 'cat.transport': 'Transport', 'cat.shopping': 'Shopping', 'cat.bills': 'Bills',
+  'cat.entertainment': 'Entertainment', 'cat.health': 'Health', 'cat.education': 'Education',
+  'cat.home': 'Home', 'cat.travel': 'Travel', 'cat.gifts': 'Gifts', 'cat.pets': 'Pets', 'cat.other': 'Other',
+  'cat.salary': 'Salary', 'cat.business': 'Business', 'cat.freelance': 'Freelance',
+  'cat.investment': 'Investment', 'cat.gift_in': 'Gifts received', 'cat.other_in': 'Other income',
+  'acc.cash': 'Cash', 'acc.bank': 'Bank',
+};

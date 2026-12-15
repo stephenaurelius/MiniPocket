@@ -1,0 +1,299 @@
+import 'dart:convert';
+import 'dart:ui' as ui;
+
+import 'package:crypto/crypto.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/money.dart';
+import '../data/db.dart';
+import '../data/models.dart';
+import '../domain/calc.dart';
+
+final prefsProvider = Provider<SharedPreferences>((_) => throw UnimplementedError());
+final repoProvider = Provider<Repo>((_) => throw UnimplementedError());
+
+// ---------------------------------------------------------------- settings
+
+class Settings {
+  final ThemeMode theme;
+  final String lang;
+  final String currency;
+  final bool onboarded;
+  final bool lockEnabled;
+  final bool biometric;
+  final int accent;
+  final String? pinHash;
+
+  const Settings({
+    required this.theme,
+    required this.lang,
+    required this.currency,
+    required this.onboarded,
+    required this.lockEnabled,
+    required this.biometric,
+    required this.accent,
+    required this.pinHash,
+  });
+}
+
+String hashPin(String pin) => sha256.convert(utf8.encode('minipocket:$pin')).toString();
+
+class SettingsNotifier extends Notifier<Settings> {
+  SharedPreferences get _p => ref.read(prefsProvider);
+
+  @override
+  Settings build() {
+    final device = ui.PlatformDispatcher.instance.locale.languageCode;
+    final lang = _p.getString('lang') ?? (device == 'id' ? 'id' : 'en');
+    return Settings(
+      theme: ThemeMode.values[_p.getInt('theme') ?? 0],
+      lang: lang,
+      currency: _p.getString('currency') ?? (lang == 'id' ? 'IDR' : 'USD'),
+      onboarded: _p.getBool('onboarded') ?? false,
+      lockEnabled: _p.getBool('lock') ?? false,
+      biometric: _p.getBool('biometric') ?? false,
+      accent: _p.getInt('accent') ?? 0xFF0F9D7A,
+      pinHash: _p.getString('pin'),
+    );
+  }
+
+  Settings _copy({
+    ThemeMode? theme,
+    String? lang,
+    String? currency,
+    bool? onboarded,
+    bool? lockEnabled,
+    bool? biometric,
+    int? accent,
+    String? pinHash,
+    bool clearPin = false,
+  }) =>
+      Settings(
+        theme: theme ?? state.theme,
+        lang: lang ?? state.lang,
+        currency: currency ?? state.currency,
+        onboarded: onboarded ?? state.onboarded,
+        lockEnabled: lockEnabled ?? state.lockEnabled,
+        biometric: biometric ?? state.biometric,
+        accent: accent ?? state.accent,
+        pinHash: clearPin ? null : (pinHash ?? state.pinHash),
+      );
+
+  void setTheme(ThemeMode m) {
+    _p.setInt('theme', m.index);
+    state = _copy(theme: m);
+  }
+
+  void setLang(String l) {
+    _p.setString('lang', l);
+    state = _copy(lang: l);
+  }
+
+  void setCurrency(String c) {
+    _p.setString('currency', c);
+    state = _copy(currency: c);
+  }
+
+  void setAccent(int c) {
+    _p.setInt('accent', c);
+    state = _copy(accent: c);
+  }
+
+  void finishOnboarding() {
+    _p.setBool('onboarded', true);
+    state = _copy(onboarded: true);
+  }
+
+  void enableLock(String pin) {
+    _p.setBool('lock', true);
+    _p.setString('pin', hashPin(pin));
+    state = _copy(lockEnabled: true, pinHash: hashPin(pin));
+  }
+
+  void disableLock() {
+    _p.setBool('lock', false);
+    _p.setBool('biometric', false);
+    _p.remove('pin');
+    state = _copy(lockEnabled: false, biometric: false, clearPin: true);
+  }
+
+  void setBiometric(bool v) {
+    _p.setBool('biometric', v);
+    state = _copy(biometric: v);
+  }
+}
+
+final settingsProvider = NotifierProvider<SettingsNotifier, Settings>(SettingsNotifier.new);
+
+final fmtProvider = Provider<Fmt>((ref) {
+  final s = ref.watch(settingsProvider);
+  return Fmt(currencyByCode(s.currency), s.lang);
+});
+
+class LockedNotifier extends Notifier<bool> {
+  @override
+  bool build() => ref.read(settingsProvider).lockEnabled;
+  void lock() {
+    if (ref.read(settingsProvider).lockEnabled) state = true;
+  }
+
+  void unlock() => state = false;
+}
+
+final lockedProvider = NotifierProvider<LockedNotifier, bool>(LockedNotifier.new);
+
+// -------------------------------------------------------------------- data
+
+class _Version extends Notifier<int> {
+  @override
+  int build() => 0;
+  void bump() => state++;
+}
+
+final dataVersionProvider = NotifierProvider<_Version, int>(_Version.new);
+
+FutureProvider<List<T>> _load<T>(Future<List<T>> Function(Repo) f) =>
+    FutureProvider<List<T>>((ref) {
+      ref.watch(dataVersionProvider);
+      return f(ref.watch(repoProvider));
+    });
+
+final accountsProvider = _load((r) => r.accounts());
+final categoriesProvider = _load((r) => r.categories());
+final txnsProvider = _load((r) => r.transactions());
+final budgetsProvider = _load((r) => r.budgets());
+final recurringsProvider = _load((r) => r.recurrings());
+
+final accountMapProvider = Provider<Map<int, Account>>((ref) =>
+    {for (final a in ref.watch(accountsProvider).value ?? <Account>[]) a.id!: a});
+
+final categoryMapProvider = Provider<Map<int, Category>>((ref) =>
+    {for (final c in ref.watch(categoriesProvider).value ?? <Category>[]) c.id!: c});
+
+final balancesProvider = Provider<Map<int, double>>((ref) => accountBalances(
+    ref.watch(accountsProvider).value ?? [], ref.watch(txnsProvider).value ?? []));
+
+class MonthNotifier extends Notifier<DateTime> {
+  @override
+  DateTime build() => monthStart(DateTime.now());
+  void set(DateTime d) => state = monthStart(d);
+  void shift(int n) => state = addMonths(state, n);
+}
+
+final selectedMonthProvider = NotifierProvider<MonthNotifier, DateTime>(MonthNotifier.new);
+
+final monthTxnsProvider = Provider<List<Txn>>((ref) =>
+    inMonth(ref.watch(txnsProvider).value ?? [], ref.watch(selectedMonthProvider)));
+
+class TabNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+  void set(int i) => state = i;
+}
+
+final tabProvider = NotifierProvider<TabNotifier, int>(TabNotifier.new);
+
+// ----------------------------------------------------------------- actions
+
+class DataOps {
+  DataOps(this.ref);
+  final Ref ref;
+  Repo get _r => ref.read(repoProvider);
+  void _bump() => ref.read(dataVersionProvider.notifier).bump();
+
+  Future<int> saveTxn(Txn t) async {
+    final id = await _r.saveTxn(t);
+    _bump();
+    return id;
+  }
+
+  Future<void> deleteTxn(int id) async {
+    await _r.deleteTxn(id);
+    _bump();
+  }
+
+  Future<int> saveAccount(Account a) async {
+    final id = await _r.saveAccount(a);
+    _bump();
+    return id;
+  }
+
+  Future<void> deleteAccount(int id) async {
+    await _r.deleteAccount(id);
+    _bump();
+  }
+
+  Future<int> saveCategory(Category c) async {
+    final id = await _r.saveCategory(c);
+    _bump();
+    return id;
+  }
+
+  Future<void> deleteCategory(int id) async {
+    await _r.deleteCategory(id);
+    _bump();
+  }
+
+  Future<void> saveBudget(Budget b) async {
+    await _r.saveBudget(b);
+    _bump();
+  }
+
+  Future<void> deleteBudget(int id) async {
+    await _r.deleteBudget(id);
+    _bump();
+  }
+
+  Future<void> saveRecurring(Recurring r) async {
+    await _r.saveRecurring(r);
+    _bump();
+  }
+
+  Future<void> deleteRecurring(int id) async {
+    await _r.deleteRecurring(id);
+    _bump();
+  }
+
+  /// Creates transactions for every recurring rule that is due. Returns how many were added.
+  Future<int> processRecurring({DateTime? now}) async {
+    final today = now ?? DateTime.now();
+    final end = DateTime(today.year, today.month, today.day, 23, 59, 59);
+    var added = 0;
+    for (final r in await _r.recurrings()) {
+      if (!r.active) continue;
+      var next = r.next;
+      var guard = 0;
+      while (!next.isAfter(end) && guard++ < 1000) {
+        await _r.saveTxn(Txn(
+          type: r.type,
+          amount: r.amount,
+          accountId: r.accountId,
+          categoryId: r.categoryId,
+          note: r.note,
+          date: DateTime(next.year, next.month, next.day, 9),
+        ));
+        added++;
+        next = nextOccurrence(next, r.frequency, anchor: r.anchor);
+      }
+      if (next != r.next) await _r.saveRecurring(r.copyWith(next: next));
+    }
+    if (added > 0) _bump();
+    return added;
+  }
+
+  Future<String> backupJson() async => const JsonEncoder.withIndent(' ').convert(await _r.dump());
+
+  Future<void> restoreJson(String json) async {
+    await _r.restore(jsonDecode(json) as Map<String, dynamic>);
+    _bump();
+  }
+
+  Future<void> resetAll() async {
+    await _r.reset();
+    _bump();
+  }
+}
+
+final opsProvider = Provider<DataOps>(DataOps.new);
