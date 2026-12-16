@@ -49,6 +49,7 @@ const Map<String, String> stringsId = {
   'categories': 'Kategori', 'delete_category_confirm': 'Transaksi yang memakainya menjadi tanpa kategori.',
   'security': 'Keamanan', 'app_lock': 'Kunci aplikasi', 'app_lock_desc': 'Wajib PIN untuk membuka MiniPocket',
   'biometric': 'Gunakan biometrik', 'biometric_unavailable': 'Biometrik tidak tersedia di perangkat ini',
+  'cloud_cid': 'Web client ID (dari Google Cloud)',
   'cloud': 'Akun Google', 'cloud_signin': 'Masuk dengan Google', 'cloud_desc': 'Cadangkan data otomatis dan pulihkan setelah instal ulang',
   'cloud_found': 'Cadangan ditemukan', 'cloud_found_desc': 'Ada cadangan di akun Google Anda. Pulihkan? Ini akan mengganti data di perangkat ini.',
   'cloud_restored': 'Dipulihkan dari Google', 'cloud_on': 'Cadangan otomatis aktif', 'cloud_fail': 'Gagal masuk Google',

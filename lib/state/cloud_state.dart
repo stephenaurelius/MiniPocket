@@ -7,6 +7,7 @@ import 'providers.dart';
 
 const _prefOn = 'cloud_on';
 const _prefLast = 'cloud_last';
+const prefClientId = 'cloud_cid';
 
 class CloudState {
   final String? email;
@@ -25,6 +26,7 @@ class CloudNotifier extends Notifier<CloudState> {
   CloudState build() {
     ref.onDispose(() => _timer?.cancel());
     final last = ref.read(prefsProvider).getInt(_prefLast);
+    _svc.serverClientId = ref.read(prefsProvider).getString(prefClientId) ?? '';
     Future.microtask(_resume);
     return CloudState(lastSync: last == null ? null : DateTime.fromMillisecondsSinceEpoch(last));
   }
@@ -35,6 +37,13 @@ class CloudNotifier extends Notifier<CloudState> {
       final email = await _svc.silent();
       if (email != null) state = CloudState(email: email, lastSync: state.lastSync);
     } catch (_) {}
+  }
+
+  String get clientId => ref.read(prefsProvider).getString(prefClientId) ?? '';
+
+  Future<void> setClientId(String id) async {
+    await ref.read(prefsProvider).setString(prefClientId, id.trim());
+    _svc.serverClientId = id.trim();
   }
 
   /// Signs in. Returns true when the cloud already holds a backup.

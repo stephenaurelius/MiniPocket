@@ -9,11 +9,12 @@ const _fileName = 'minipocket_backup.json';
 /// Google sign-in plus a single backup file in the app's private Drive folder.
 class CloudService {
   bool _inited = false;
+  String serverClientId = '';
   GoogleSignInAccount? user;
 
   Future<void> _init() async {
     if (_inited) return;
-    await GoogleSignIn.instance.initialize();
+    await GoogleSignIn.instance.initialize(serverClientId: serverClientId);
     _inited = true;
   }
 

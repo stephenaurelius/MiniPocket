@@ -59,6 +59,7 @@ const Map<String, String> stringsEn = {
   'categories': 'Categories', 'delete_category_confirm': 'Transactions using it become uncategorized.',
   'security': 'Security', 'app_lock': 'App lock', 'app_lock_desc': 'Require a PIN to open MiniPocket',
   'biometric': 'Use biometrics', 'biometric_unavailable': 'Biometrics unavailable on this device',
+  'cloud_cid': 'Web client ID (from Google Cloud)',
   'cloud': 'Google account', 'cloud_signin': 'Sign in with Google', 'cloud_desc': 'Automatically back up your data and restore it after reinstalling',
   'cloud_found': 'Backup found', 'cloud_found_desc': 'A backup exists in your Google account. Restore it? This replaces data on this device.',
   'cloud_restored': 'Restored from Google', 'cloud_on': 'Auto backup is on', 'cloud_fail': 'Google sign-in failed',
