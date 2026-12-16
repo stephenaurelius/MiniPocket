@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/i18n.dart';
+import '../widgets/cloud_ui.dart';
 import '../core/money.dart';
 import '../state/providers.dart';
 import '../widgets/pickers.dart';
@@ -89,6 +90,12 @@ class _OnboardingPageState extends ConsumerState<OnboardingPage> {
                       onPressed: () => showCurrencyPicker(context, ref),
                       icon: const Icon(Icons.payments_rounded),
                       label: Text('${cur.code} (${cur.symbol})'),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton.icon(
+                      onPressed: () => googleSignInFlow(context, ref),
+                      icon: const Icon(Icons.cloud_download_rounded),
+                      label: Text(context.tr('cloud_restore_google')),
                     ),
                   ]),
                 ),

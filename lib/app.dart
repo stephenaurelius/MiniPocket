@@ -7,6 +7,7 @@ import 'core/theme.dart';
 import 'features/lock.dart';
 import 'features/onboarding.dart';
 import 'features/shell.dart';
+import 'state/cloud_state.dart';
 import 'state/providers.dart';
 
 class MiniPocketApp extends ConsumerStatefulWidget {
@@ -40,6 +41,8 @@ class _MiniPocketAppState extends ConsumerState<MiniPocketApp> with WidgetsBindi
 
   @override
   Widget build(BuildContext context) {
+    ref.listen(dataVersionProvider, (_, _) => ref.read(cloudProvider.notifier).schedule());
+    ref.watch(cloudProvider);
     final s = ref.watch(settingsProvider);
     final locked = ref.watch(lockedProvider);
     final seed = Color(s.accent);

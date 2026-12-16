@@ -13,6 +13,8 @@ import '../core/money.dart';
 import '../data/mmbak.dart';
 import '../data/models.dart';
 import '../state/providers.dart';
+import '../state/cloud_state.dart';
+import '../widgets/cloud_ui.dart';
 import '../widgets/common.dart';
 import '../widgets/pickers.dart';
 import 'budgets.dart';
@@ -170,6 +172,8 @@ class SettingsPage extends ConsumerWidget {
               ),
           ]),
         ),
+        SectionTitle(context.tr('cloud')),
+        Card(child: _CloudTile()),
         SectionTitle(context.tr('data')),
         Card(
           child: Column(children: [
@@ -203,7 +207,7 @@ class SettingsPage extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.account_balance_wallet_rounded),
             title: const Text('MiniPocket'),
-            subtitle: Text('${context.tr('version')} 1.1.1 · ${context.tr('offline_note')}'),
+            subtitle: Text('${context.tr('version')} 1.2.0 · ${context.tr('offline_note')}'),
           ),
         ),
       ]),
@@ -365,5 +369,65 @@ class ExchangeRatesPage extends ConsumerWidget {
     final s = ref.read(settingsProvider);
     final defUsd = s.rates[defCode] ?? defaultUsdRates[defCode] ?? 1.0;
     ref.read(settingsProvider.notifier).setRate(code, v * defUsd);
+  }
+}
+class _CloudTile extends ConsumerWidget {
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = ref.watch(cloudProvider);
+    final n = ref.read(cloudProvider.notifier);
+    if (!c.signedIn) {
+      return ListTile(
+        leading: c.busy
+            ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+            : const Icon(Icons.cloud_sync_rounded),
+        title: Text(context.tr('cloud_signin')),
+        subtitle: Text(c.error == null ? context.tr('cloud_desc') : '${context.tr('cloud_fail')}: ${c.error}'),
+        onTap: c.busy ? null : () => googleSignInFlow(context, ref),
+      );
+    }
+    final last = c.lastSync == null ? '-' : c.lastSync.toString().substring(0, 16);
+    return Column(children: [
+      ListTile(
+        leading: const Icon(Icons.cloud_done_rounded),
+        title: Text(c.email!),
+        subtitle: Text(c.error != null
+            ? '${context.tr('cloud_fail')}: ${c.error}'
+            : '${context.tr('cloud_last')}: $last'),
+        trailing: c.busy ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2)) : null,
+      ),
+      ListTile(
+        leading: const Icon(Icons.cloud_upload_rounded),
+        title: Text(context.tr('cloud_now')),
+        onTap: c.busy
+            ? null
+            : () async {
+                await n.uploadNow();
+                if (context.mounted) snack(context, context.tr('done'));
+              },
+      ),
+      ListTile(
+        leading: const Icon(Icons.cloud_download_rounded),
+        title: Text(context.tr('cloud_restore')),
+        onTap: c.busy
+            ? null
+            : () async {
+                final ok = await confirm(context, context.tr('restore'), context.tr('restore_confirm'),
+                    okLabel: context.tr('restore'));
+                if (!ok) return;
+                try {
+                  final found = await n.restore();
+                  if (context.mounted) snack(context, context.tr(found ? 'cloud_restored' : 'cloud_none'));
+                } catch (e) {
+                  if (context.mounted) snack(context, '$e');
+                }
+              },
+      ),
+      ListTile(
+        leading: const Icon(Icons.logout_rounded),
+        title: Text(context.tr('cloud_signout')),
+        onTap: n.signOut,
+      ),
+    ]);
   }
 }

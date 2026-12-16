@@ -14,6 +14,16 @@ A clean, offline money manager for Android built with Flutter.
 - Currency selection; English and Indonesian; light / dark theme
 - Optional PIN and biometric lock; onboarding
 
+## Google sign-in & automatic cloud backup
+Settings > Google account signs you in and keeps a backup in your private Google Drive app-data folder
+(uploaded a few seconds after every change). After reinstalling, sign in again (onboarding or Settings) and choose Restore.
+One-time setup (Google requires it for any app using Sign-In):
+1. In Google Cloud Console create a project, enable the **Google Drive API**, and configure the OAuth consent screen
+   (add yourself as a test user).
+2. Create an **OAuth client ID** of type *Android* with package `com.minipocket.minipocket` (see `android/app/build.gradle*`)
+   and the SHA-1 of the keystore that signs your APK (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`).
+3. Add scope `.../auth/drive.appdata` to the consent screen.
+
 ## Stack
 Flutter, sqflite (local DB), Riverpod, fl_chart.
 

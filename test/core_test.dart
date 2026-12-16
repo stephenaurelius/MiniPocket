@@ -144,6 +144,23 @@ void main() {
       expect(plan.categories.map((c) => c.name), ['Food', 'Food / Lunch']);
     });
 
+    test('hidden accounts are skipped and transfers to them become plain entries', () {
+      final plan = planMmbak({
+        'ASSETS': [
+          {'uid': 'a', 'NIC_NAME': 'Visible', 'groupUid': 'g', 'ZDATA': '0'},
+          {'uid': 'h', 'NIC_NAME': 'Old', 'groupUid': 'g', 'ZDATA': '1'},
+        ],
+        'INOUTCOME': [
+          {'uid': '1', 'assetUid': 'a', 'toAssetUid': 'h', 'DO_TYPE': '3', 'ZMONEY': '100', 'AMOUNT_ACCOUNT': 100.0, 'ZDATE': '1700000000000', 'txUidTrans': 't'},
+          {'uid': '2', 'assetUid': 'h', 'toAssetUid': 'a', 'DO_TYPE': '4', 'ZMONEY': '100', 'AMOUNT_ACCOUNT': 100.0, 'ZDATE': '1700000000000', 'txUidTrans': 't'},
+          {'uid': '3', 'assetUid': 'h', 'ctgUid': '', 'DO_TYPE': '1', 'ZMONEY': '5', 'AMOUNT_ACCOUNT': 5.0, 'ZDATE': '1700000000000'},
+        ],
+      });
+      expect(plan.accounts.map((a) => a.name), ['Visible']);
+      expect(plan.txns.single.type, TxType.expense);
+      expect(plan.txns.single.amount, 100);
+    });
+
     test('rateBetween converts through USD rates', () {
       expect(rateBetween('USD', 'USD', {}, 'USD'), 1);
       expect(rateBetween('', 'USD', {}, 'USD'), 1);

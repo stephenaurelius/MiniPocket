@@ -175,9 +175,15 @@ MmbakPlan planMmbak(Map<String, Rows> t) {
       _str(g['uid']): (_num(g['TYPE']).toInt(), _str(g['ACC_GROUP_NAME']))
   };
   final accountUids = <String>{};
+  final hiddenUids = <String, String>{};
   for (final a in rows('ASSETS')) {
     if (_truthy(a['IS_DEL'])) continue;
     final uid = _str(a['uid']);
+    // Money Manager flags hidden accounts with ZDATA = 1; they are excluded from its totals.
+    if (_str(a['ZDATA']) == '1') {
+      hiddenUids[uid] = _str(a['NIC_NAME']).trim();
+      continue;
+    }
     final g = groups[_str(a['groupUid'])];
     final type = _accountType(g?.$1 ?? 11, g?.$2 ?? '');
     final iso = isoByUid[_str(a['currencyUid'])] ?? main ?? '';
@@ -236,7 +242,7 @@ MmbakPlan planMmbak(Map<String, Rows> t) {
     };
     final acc = _str(r['assetUid']);
     if (type == null || !accountUids.contains(acc)) {
-      skipped++;
+      if (!hiddenUids.containsKey(acc)) skipped++;
       continue;
     }
     final rawCat = _str(r['ctgUid']);
@@ -256,8 +262,24 @@ MmbakPlan planMmbak(Map<String, Rows> t) {
     final base = h.out ?? h.inc!;
     final from = h.out != null ? _str(h.out!['assetUid']) : _str(base['toAssetUid']);
     final to = h.out != null ? _str(h.out!['toAssetUid']) : _str(base['assetUid']);
-    if (!accountUids.contains(from) || !accountUids.contains(to) || from == to) {
-      skipped++;
+    final fromOk = accountUids.contains(from), toOk = accountUids.contains(to);
+    if (from == to || (!fromOk && !toOk)) {
+      if (!hiddenUids.containsKey(from) && !hiddenUids.containsKey(to)) skipped++;
+      continue;
+    }
+    if (!fromOk || !toOk) {
+      // The other side is a hidden account: keep this account's balance correct as a plain entry.
+      final out = fromOk;
+      final other = hiddenUids[out ? to : from] ?? '';
+      final half = out ? (h.out ?? base) : (h.inc ?? base);
+      final own = out ? from : to;
+      plan.txns.add(PlanTxn(
+        type: out ? TxType.expense : TxType.income,
+        amount: inAccount(half, own),
+        accountUid: own,
+        note: [out ? '→ $other' : '← $other', _str(base['ZCONTENT']).trim()].where((s) => s.isNotEmpty).join(' '),
+        date: _date(base),
+      ));
       continue;
     }
     final amount = inAccount(h.out ?? base, from);
