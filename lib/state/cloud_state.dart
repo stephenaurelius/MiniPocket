@@ -8,6 +8,7 @@ import 'providers.dart';
 const _prefOn = 'cloud_on';
 const _prefLast = 'cloud_last';
 const prefClientId = 'cloud_cid';
+const defaultClientId = '582547453322-dddd7kvaf07p45go0dl04asrbkic4e9i.apps.googleusercontent.com';
 
 class CloudState {
   final String? email;
@@ -26,7 +27,7 @@ class CloudNotifier extends Notifier<CloudState> {
   CloudState build() {
     ref.onDispose(() => _timer?.cancel());
     final last = ref.read(prefsProvider).getInt(_prefLast);
-    _svc.serverClientId = ref.read(prefsProvider).getString(prefClientId) ?? '';
+    _svc.serverClientId = clientId;
     Future.microtask(_resume);
     return CloudState(lastSync: last == null ? null : DateTime.fromMillisecondsSinceEpoch(last));
   }
@@ -39,7 +40,7 @@ class CloudNotifier extends Notifier<CloudState> {
     } catch (_) {}
   }
 
-  String get clientId => ref.read(prefsProvider).getString(prefClientId) ?? '';
+  String get clientId => ref.read(prefsProvider).getString(prefClientId) ?? defaultClientId;
 
   Future<void> setClientId(String id) async {
     await ref.read(prefsProvider).setString(prefClientId, id.trim());

@@ -22,7 +22,7 @@ One-time setup (Google requires it for any app using Sign-In):
    (add yourself as a test user).
 2. Create an **OAuth client ID** of type *Android* with package `com.minipocket.minipocket` (see `android/app/build.gradle*`)
    and the SHA-1 of the keystore that signs your APK (`keytool -list -v -keystore ~/.android/debug.keystore -alias androiddebugkey -storepass android`).
-3. Also create an OAuth client ID of type *Web application* (no URLs needed) and paste its Client ID when the app asks (Android sign-in requires it).
+3. Also create an OAuth client ID of type *Web application* (no URLs needed) and set its Client ID as defaultClientId in lib/state/cloud_state.dart (Android sign-in requires it).
 4. Add scope `.../auth/drive.appdata` to the consent screen.
 
 ## Stack
