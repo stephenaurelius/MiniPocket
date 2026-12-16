@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:minipocket/data/notif_parser.dart';
 import 'package:minipocket/core/strings_en.dart';
 import 'package:minipocket/core/strings_id.dart';
 import 'package:minipocket/core/xlsx.dart';
@@ -93,6 +94,22 @@ void main() {
     final ph = RegExp(r'\{\w+\}');
     stringsEn.forEach((k, v) {
       expect(ph.allMatches(stringsId[k]!).map((m) => m[0]).toSet(), ph.allMatches(v).map((m) => m[0]).toSet(), reason: k);
+    });
+  });
+
+  group('bank notifications', () {
+    final t = DateTime(2026, 12, 17);
+    test('income and expense are detected with Indonesian amounts', () {
+      final inc = parseBankNotification('1', 'myBCA', 'Dana masuk Rp1.500.000,00 dari BUDI', t)!;
+      expect(inc.type, TxType.income);
+      expect(inc.amount, 1500000);
+      final exp = parseBankNotification('2', 'Pembayaran berhasil', 'QRIS Rp 25.000 di Kopi Kenangan.', t)!;
+      expect(exp.type, TxType.expense);
+      expect(exp.amount, 25000);
+    });
+    test('non-money notifications are ignored', () {
+      expect(parseBankNotification('3', 'BCA', 'Kode OTP Rp 10.000', t), isNull);
+      expect(parseBankNotification('4', 'BCA', 'Update aplikasi tersedia', t), isNull);
     });
   });
 

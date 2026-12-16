@@ -20,6 +20,8 @@ import '../widgets/pickers.dart';
 import 'budgets.dart';
 import 'export.dart';
 import 'lock.dart';
+import 'notifications.dart';
+import '../state/notif_state.dart';
 import 'recurring.dart';
 
 class SettingsPage extends ConsumerWidget {
@@ -116,6 +118,14 @@ class SettingsPage extends ConsumerWidget {
         Card(
           child: Column(children: [
             ListTile(
+                leading: const Icon(Icons.notifications_active_rounded),
+                title: Text(context.tr('bank_notifications')),
+                subtitle: Text(ref.watch(notifProvider).pending.isEmpty
+                    ? context.tr('notif_subtitle')
+                    : '${ref.watch(notifProvider).pending.length} ${context.tr('notif_detected').toLowerCase()}'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => push(const NotificationsPage())),
+            ListTile(
                 leading: const Icon(Icons.category_rounded),
                 title: Text(context.tr('categories')),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -207,7 +217,7 @@ class SettingsPage extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.account_balance_wallet_rounded),
             title: const Text('MiniPocket'),
-            subtitle: Text('${context.tr('version')} 1.3.1 · ${context.tr('offline_note')}'),
+            subtitle: Text('${context.tr('version')} 1.4.0 · ${context.tr('offline_note')}'),
           ),
         ),
       ]),

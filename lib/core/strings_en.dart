@@ -89,6 +89,11 @@ const Map<String, String> stringsEn = {
   'acc.cash': 'Cash', 'acc.bank': 'Bank',
   'hide_amounts': 'Hide amounts', 'show_amounts': 'Show amounts', 'parent_category': 'Parent category', 'none_top_level': 'None (top level)',
   'add_subcategory': 'Add subcategory', 'subcategories': 'Subcategories', 'all_of': 'All',
+  'transfer_fee': 'Transfer fee', 'add_fee': 'Add fee (optional)', 'cat.fees': 'Fees',
+  'bank_notifications': 'Bank notifications', 'notif_subtitle': 'Detect BCA money in / out', 'notif_access_on': 'Notification access is on', 'notif_access_off': 'Notification access is off',
+  'notif_desc': 'MiniPocket reads BCA app notifications on this phone only, finds payments and incoming money, and lets you add them as transactions. Nothing is sent anywhere.',
+  'notif_open_settings': 'Open notification access', 'notif_restricted_help': 'Option greyed out?', 'notif_account': 'Add to account', 'notif_auto': 'Add automatically', 'notif_auto_desc': 'Skip review and save detected transactions straight away (no category).',
+  'notif_detected': 'Detected', 'notif_clear': 'Clear all', 'notif_none': 'Nothing detected yet. Make a BCA transaction and it will show up here.', 'notif_dismiss': 'Dismiss',
   // default subcategories
   'cat.food.lunch': 'Lunch',
   'cat.food.dinner': 'Dinner',

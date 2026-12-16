@@ -76,6 +76,11 @@ const Map<String, String> stringsId = {
   'acc.cash': 'Tunai', 'acc.bank': 'Bank',
   'hide_amounts': 'Sembunyikan nominal', 'show_amounts': 'Tampilkan nominal', 'parent_category': 'Kategori induk', 'none_top_level': 'Tidak ada (utama)',
   'add_subcategory': 'Tambah subkategori', 'subcategories': 'Subkategori', 'all_of': 'Semua',
+  'transfer_fee': 'Biaya transfer', 'add_fee': 'Tambah biaya (opsional)', 'cat.fees': 'Biaya admin',
+  'bank_notifications': 'Notifikasi bank', 'notif_subtitle': 'Deteksi uang masuk / keluar BCA', 'notif_access_on': 'Akses notifikasi aktif', 'notif_access_off': 'Akses notifikasi belum aktif',
+  'notif_desc': 'MiniPocket membaca notifikasi aplikasi BCA hanya di ponsel ini, mencari pembayaran dan uang masuk, lalu kamu bisa menambahkannya sebagai transaksi. Tidak ada data yang dikirim ke mana pun.',
+  'notif_open_settings': 'Buka akses notifikasi', 'notif_restricted_help': 'Opsi abu-abu?', 'notif_account': 'Tambah ke akun', 'notif_auto': 'Tambah otomatis', 'notif_auto_desc': 'Lewati peninjauan dan langsung simpan transaksi yang terdeteksi (tanpa kategori).',
+  'notif_detected': 'Terdeteksi', 'notif_clear': 'Hapus semua', 'notif_none': 'Belum ada yang terdeteksi. Lakukan transaksi BCA dan akan muncul di sini.', 'notif_dismiss': 'Abaikan',
   // default subcategories
   'cat.food.lunch': 'Makan siang',
   'cat.food.dinner': 'Makan malam',

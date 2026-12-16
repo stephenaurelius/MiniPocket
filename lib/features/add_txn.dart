@@ -26,6 +26,8 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
   final amount = TextEditingController();
   final note = TextEditingController();
   final toAmt = TextEditingController();
+  final fee = TextEditingController();
+  bool showFee = false;
   late TxType type;
   String? currency;
   int? accountId;
@@ -56,6 +58,7 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
     amount.dispose();
     note.dispose();
     toAmt.dispose();
+    fee.dispose();
     super.dispose();
   }
 
@@ -99,7 +102,26 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
       note: note.text.trim(),
       date: date,
     );
-    await ref.read(opsProvider).saveTxn(t);
+    final ops = ref.read(opsProvider);
+    final feeNote = context.tr('transfer_fee');
+    await ops.saveTxn(t);
+    final feeV = type == TxType.transfer && showFee ? parseAmount(fee.text) : null;
+    if (feeV != null && feeV > 0) {
+      final cats = ref.read(categoriesProvider).value ?? [];
+      final existing = cats.where((c) => c.name == 'cat.fees' && c.type == TxType.expense);
+      final feeCat = existing.isNotEmpty
+          ? existing.first.id!
+          : await ops.saveCategory(const Category(
+              name: 'cat.fees', type: TxType.expense, icon: 'more', color: 0xFF64748B));
+      await ops.saveTxn(Txn(
+        type: TxType.expense,
+        amount: feeV,
+        accountId: accountId!,
+        categoryId: feeCat,
+        note: feeNote,
+        date: date,
+      ));
+    }
     if (mounted) Navigator.pop(context, true);
   }
 
@@ -128,7 +150,7 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(context.tr(widget.edit == null ? 'add_transaction' : 'edit_transaction')),
+        title: Text(context.tr(widget.edit?.id == null ? 'add_transaction' : 'edit_transaction')),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 120),
@@ -157,7 +179,7 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
               Text(context.tr('amount'), style: TextStyle(color: color, fontWeight: FontWeight.w600)),
               TextField(
                 controller: amount,
-                autofocus: widget.edit == null,
+                autofocus: widget.edit?.id == null,
                 textAlign: TextAlign.center,
                 keyboardType: const TextInputType.numberWithOptions(decimal: true),
                 inputFormatters: amountFormatters,
@@ -229,6 +251,39 @@ class _AddTxnPageState extends ConsumerState<AddTxnPage> {
                       : '\u2248 ${fmtFor(toCur).money(parsed * rateBetween(currency!, toCur, ref.watch(settingsProvider).rates, defCur))}',
                 ),
               ),
+            ],
+            if (widget.edit?.id == null) ...[
+              const SizedBox(height: 8),
+              if (!showFee)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    onPressed: () => setState(() => showFee = true),
+                    icon: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(context.tr('add_fee')),
+                  ),
+                )
+              else
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: TextField(
+                    controller: fee,
+                    autofocus: true,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: amountFormatters,
+                    decoration: InputDecoration(
+                      labelText: context.tr('transfer_fee'),
+                      prefixText: '${cfmt.currency.symbol} ',
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => setState(() {
+                          showFee = false;
+                          fee.clear();
+                        }),
+                      ),
+                    ),
+                  ),
+                ),
             ],
           ] else ...[
             const SizedBox(height: 18),

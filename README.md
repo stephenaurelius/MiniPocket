@@ -4,6 +4,8 @@ A clean, offline money manager for Android built with Flutter.
 
 ## Features
 - Income / expense / transfer transactions with categories and subcategories (e.g. Food > Lunch), notes, dates
+- Optional transfer fee (saved as a separate expense)
+- Bank notifications: detects BCA money in/out (Android notification access) and adds them after review or automatically
 - Hide/show all amounts with an eye toggle
 - Accounts (cash, bank, card, e-wallet, savings, investment) with balances
 - Monthly navigation, search and filters

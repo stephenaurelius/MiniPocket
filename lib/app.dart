@@ -8,6 +8,7 @@ import 'features/lock.dart';
 import 'features/onboarding.dart';
 import 'features/shell.dart';
 import 'state/cloud_state.dart';
+import 'state/notif_state.dart';
 import 'state/providers.dart';
 
 class MiniPocketApp extends ConsumerStatefulWidget {
@@ -21,7 +22,10 @@ class _MiniPocketAppState extends ConsumerState<MiniPocketApp> with WidgetsBindi
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    Future.microtask(() => ref.read(opsProvider).processRecurring());
+    Future.microtask(() {
+      ref.read(opsProvider).processRecurring();
+      ref.read(notifProvider.notifier).sync();
+    });
   }
 
   @override
@@ -36,6 +40,7 @@ class _MiniPocketAppState extends ConsumerState<MiniPocketApp> with WidgetsBindi
       ref.read(lockedProvider.notifier).lock();
     } else if (state == AppLifecycleState.resumed) {
       ref.read(opsProvider).processRecurring();
+      ref.read(notifProvider.notifier).sync();
     }
   }
 
