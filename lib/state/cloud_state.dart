@@ -8,7 +8,7 @@ import 'providers.dart';
 const _prefOn = 'cloud_on';
 const _prefLast = 'cloud_last';
 const prefClientId = 'cloud_cid';
-const defaultClientId = '582547453322-dddd7kvaf07p45go0dl04asrbkic4e9i.apps.googleusercontent.com';
+const defaultClientId = '582547453322-g6p1kjqu4rhqjlaovabvj7hrp15olp5q.apps.googleusercontent.com';
 
 class CloudState {
   final String? email;
