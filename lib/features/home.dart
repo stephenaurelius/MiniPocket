@@ -46,7 +46,7 @@ class HomePage extends ConsumerWidget {
           const SizedBox(width: 10),
           const Text('MiniPocket'),
         ]),
-        actions: const [MonthSwitcher(), SizedBox(width: 4)],
+        actions: const [HideAmountsButton(), MonthSwitcher(), SizedBox(width: 4)],
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
@@ -139,7 +139,7 @@ class HomePage extends ConsumerWidget {
                                   child: Text(
                                       cats[e.key] == null
                                           ? context.tr('uncategorized')
-                                          : context.nm(cats[e.key]!.name),
+                                          : catLabel(context.nm, cats[e.key]!, cats),
                                       style: const TextStyle(fontWeight: FontWeight.w600))),
                               Text(fmt.money(e.value),
                                   style: const TextStyle(fontWeight: FontWeight.w700)),

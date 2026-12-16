@@ -234,7 +234,7 @@ class TxnTile extends ConsumerWidget {
         ? context.tr('transfer')
         : cat == null
             ? context.tr('uncategorized')
-            : context.nm(cat.name);
+            : catLabel(context.nm, cat, cats);
     final sub = [
       if (showDate) fmt.date(t.date),
       if (isTransfer) '${context.nm(acc?.name ?? '?')} → ${context.nm(to?.name ?? '?')}'
@@ -297,4 +297,19 @@ Future<bool> confirm(BuildContext context, String title, String message, {String
     ),
   );
   return r ?? false;
+}
+
+/// Eye button that hides or reveals all amounts.
+class HideAmountsButton extends ConsumerWidget {
+  const HideAmountsButton({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final hidden = ref.watch(settingsProvider.select((s) => s.hideAmounts));
+    return IconButton(
+      tooltip: context.tr(hidden ? 'show_amounts' : 'hide_amounts'),
+      icon: Icon(hidden ? Icons.visibility_off_rounded : Icons.visibility_rounded),
+      onPressed: () => ref.read(settingsProvider.notifier).toggleHideAmounts(),
+    );
+  }
 }

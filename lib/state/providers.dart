@@ -25,6 +25,7 @@ class Settings {
   final bool onboarded;
   final bool lockEnabled;
   final bool biometric;
+  final bool hideAmounts;
   final int accent;
   final String? pinHash;
   final Map<String, double> rates; // custom USD value of 1 unit per currency
@@ -36,6 +37,7 @@ class Settings {
     required this.onboarded,
     required this.lockEnabled,
     required this.biometric,
+    this.hideAmounts = false,
     required this.accent,
     required this.pinHash,
     this.rates = const {},
@@ -67,6 +69,7 @@ class SettingsNotifier extends Notifier<Settings> {
       onboarded: _p.getBool('onboarded') ?? false,
       lockEnabled: _p.getBool('lock') ?? false,
       biometric: _p.getBool('biometric') ?? false,
+      hideAmounts: _p.getBool('hideAmounts') ?? false,
       accent: _p.getInt('accent') ?? 0xFF0F9D7A,
       pinHash: _p.getString('pin'),
       rates: _loadRates(_p.getString('rates')),
@@ -80,6 +83,7 @@ class SettingsNotifier extends Notifier<Settings> {
     bool? onboarded,
     bool? lockEnabled,
     bool? biometric,
+    bool? hideAmounts,
     int? accent,
     String? pinHash,
     bool clearPin = false,
@@ -92,6 +96,7 @@ class SettingsNotifier extends Notifier<Settings> {
         onboarded: onboarded ?? state.onboarded,
         lockEnabled: lockEnabled ?? state.lockEnabled,
         biometric: biometric ?? state.biometric,
+        hideAmounts: hideAmounts ?? state.hideAmounts,
         accent: accent ?? state.accent,
         pinHash: clearPin ? null : (pinHash ?? state.pinHash),
         rates: rates ?? state.rates,
@@ -100,6 +105,11 @@ class SettingsNotifier extends Notifier<Settings> {
   void setTheme(ThemeMode m) {
     _p.setInt('theme', m.index);
     state = _copy(theme: m);
+  }
+
+  void toggleHideAmounts() {
+    _p.setBool('hideAmounts', !state.hideAmounts);
+    state = _copy(hideAmounts: !state.hideAmounts);
   }
 
   void setLang(String l) {
@@ -156,13 +166,13 @@ final settingsProvider = NotifierProvider<SettingsNotifier, Settings>(SettingsNo
 
 final fmtProvider = Provider<Fmt>((ref) {
   final s = ref.watch(settingsProvider);
-  return Fmt(currencyByCode(s.currency), s.lang);
+  return Fmt(currencyByCode(s.currency), s.lang, hidden: s.hideAmounts);
 });
 
 /// Formatter for any currency code; an empty code means the default currency.
 final fmtForProvider = Provider<Fmt Function(String)>((ref) {
   final s = ref.watch(settingsProvider);
-  return (code) => Fmt(currencyByCode(code.isEmpty ? s.currency : code), s.lang);
+  return (code) => Fmt(currencyByCode(code.isEmpty ? s.currency : code), s.lang, hidden: s.hideAmounts);
 });
 
 class LockedNotifier extends Notifier<bool> {

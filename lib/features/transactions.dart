@@ -46,7 +46,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
       if (categoryFilter != null && t.categoryId != categoryFilter) return false;
       if (q.isNotEmpty) {
         final c = cats[t.categoryId];
-        final hay = '${t.note} ${c == null ? '' : context.nm(c.name)} ${t.amount}'.toLowerCase();
+        final hay = '${t.note} ${c == null ? '' : catLabel(context.nm, c, cats)} ${t.amount}'.toLowerCase();
         if (!hay.contains(q)) return false;
       }
       return true;
@@ -59,6 +59,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
         final cats = ref.read(categoriesProvider).value ?? [];
+    final allCats = ref.read(categoryMapProvider);
         final accs = ref.read(accountsProvider).value ?? [];
         void both(VoidCallback f) {
           setState(f);
@@ -108,7 +109,7 @@ class _TransactionsPageState extends ConsumerState<TransactionsPage> {
               Wrap(spacing: 8, children: [
                 for (final c in cats)
                   ChoiceChip(
-                    label: Text(ctx.nm(c.name)),
+                    label: Text(catLabel(ctx.nm, c, allCats)),
                     selected: categoryFilter == c.id,
                     onSelected: (s) => both(() => categoryFilter = s ? c.id : null),
                   ),

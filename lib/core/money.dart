@@ -81,18 +81,20 @@ Currency currencyByCode(String code) =>
 class Fmt {
   final Currency currency;
   final String locale;
+  final bool hidden;
+  static const mask = '\u2022\u2022\u2022\u2022\u2022\u2022';
   final NumberFormat _full;
   final NumberFormat _compact;
 
-  Fmt(this.currency, this.locale)
+  Fmt(this.currency, this.locale, {this.hidden = false})
       : _full = NumberFormat.currency(
             locale: locale, symbol: '${currency.symbol} ', decimalDigits: currency.decimals),
         _compact = NumberFormat.compactCurrency(
             locale: locale, symbol: currency.symbol, decimalDigits: currency.decimals == 0 ? 0 : 1);
 
-  String money(double v) => _full.format(v);
+  String money(double v) => hidden ? '${currency.symbol} $mask' : _full.format(v);
 
-  String compact(double v) => v.abs() < 1000 ? NumberFormat.currency(
+  String compact(double v) => hidden ? mask : v.abs() < 1000 ? NumberFormat.currency(
           locale: locale, symbol: currency.symbol, decimalDigits: currency.decimals == 0 ? 0 : 0)
       .format(v) : _compact.format(v);
 

@@ -26,8 +26,9 @@ class PlanAccount {
 }
 
 class PlanCategory {
-  PlanCategory(this.uid, this.name, this.type, this.icon, this.color);
+  PlanCategory(this.uid, this.name, this.type, this.icon, this.color, {this.parentUid});
   final String uid, name, icon;
+  final String? parentUid;
   final TxType type;
   final int color;
 }
@@ -198,19 +199,36 @@ MmbakPlan planMmbak(Map<String, Rows> t) {
     for (final r in rows('INOUTCOME')) _str(r['ctgUid']),
   };
   final catName = {for (final c in catRows) _str(c['uid']): _str(c['NAME']).trim()};
-  for (final c in catRows) {
+  bool isSubRow(Map<String, Object?> c) {
+    final p = _str(c['pUid']);
+    return p.isNotEmpty && p != '0' && catName.containsKey(p);
+  }
+
+  final parentsWithUsedChild = <String>{
+    for (final c in catRows)
+      if (isSubRow(c) && usedCats.contains(_str(c['uid']))) _str(c['pUid']),
+  };
+  // Parents first so that children can reference them.
+  final ordered = [...catRows.where((c) => !isSubRow(c)), ...catRows.where(isSubRow)];
+  final keptParents = <String>{};
+  for (final c in ordered) {
     final uid = _str(c['uid']);
+    final isSub = isSubRow(c);
     final parentUid = _str(c['pUid']);
-    final isSub = parentUid.isNotEmpty && parentUid != '0' && catName.containsKey(parentUid);
     final used = usedCats.contains(uid);
-    if (!used && (_truthy(c['C_IS_DEL']) || isSub)) continue;
-    var name = _str(c['NAME']).trim();
+    final deleted = _truthy(c['C_IS_DEL']);
+    final keep = isSub
+        ? (used || !deleted) && keptParents.contains(parentUid)
+        : (used || !deleted || parentsWithUsedChild.contains(uid));
+    if (!keep) continue;
+    final name = _str(c['NAME']).trim();
     if (name.isEmpty) continue;
-    if (isSub) name = '${catName[parentUid]} / $name';
+    if (!isSub) keptParents.add(uid);
     final type = _num(c['TYPE']) == 0 ? TxType.income : TxType.expense;
     final idx = plan.categories.length;
     plan.categories.add(PlanCategory(
-        uid, name, type, _iconForName(name), palette[idx % palette.length]));
+        uid, name, type, _iconForName(name), palette[idx % palette.length],
+        parentUid: isSub ? parentUid : null));
   }
   // transactions
   final accountCurrency = {for (final a in plan.accounts) a.uid: a.currency};
@@ -383,7 +401,14 @@ Future<void> applyMmbakPlan(Repo repo, MmbakPlan plan) async {
     final catIds = <String, int>{};
     for (final c in plan.categories) {
       catIds[c.uid] = await t.insert(
-          'categories', Category(name: c.name, type: c.type, icon: c.icon, color: c.color).toMap());
+          'categories',
+          Category(
+                  name: c.name,
+                  type: c.type,
+                  icon: c.icon,
+                  color: c.color,
+                  parentId: c.parentUid == null ? null : catIds[c.parentUid])
+              .toMap());
     }
     final batch = t.batch();
     for (final x in plan.txns) {

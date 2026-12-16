@@ -9,71 +9,137 @@ import '../data/models.dart';
 import '../state/providers.dart';
 import 'common.dart';
 
-class CategoryGrid extends ConsumerWidget {
+class CategoryGrid extends ConsumerStatefulWidget {
   const CategoryGrid({super.key, required this.type, required this.selectedId, required this.onSelect});
   final TxType type;
   final int? selectedId;
   final ValueChanged<int> onSelect;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CategoryGrid> createState() => _CategoryGridState();
+}
+
+class _CategoryGridState extends ConsumerState<CategoryGrid> {
+  int? expanded;
+
+  @override
+  void initState() {
+    super.initState();
+    final sel = ref.read(categoryMapProvider)[widget.selectedId];
+    expanded = sel?.parentId;
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final cats = (ref.watch(categoriesProvider).value ?? []).where((c) => c.type == type).toList();
-    return GridView.count(
-      crossAxisCount: 4,
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 0.82,
-      children: [
-        for (final c in cats)
+    final all = (ref.watch(categoriesProvider).value ?? []).where((c) => c.type == widget.type).toList();
+    final tops = all.where((c) => c.parentId == null).toList();
+    List<Category> subsOf(int id) => all.where((c) => c.parentId == id).toList();
+    final selParent = all.where((c) => c.id == widget.selectedId).map((c) => c.parentId).firstOrNull;
+    final exp = tops.where((c) => c.id == expanded).firstOrNull;
+    final expSubs = exp == null ? <Category>[] : subsOf(exp.id!);
+    bool isSel(Category c) => widget.selectedId == c.id || selParent == c.id;
+
+    return Column(mainAxisSize: MainAxisSize.min, children: [
+      GridView.count(
+        crossAxisCount: 4,
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        childAspectRatio: 0.82,
+        children: [
+          for (final c in tops)
+            InkWell(
+              borderRadius: BorderRadius.circular(16),
+              onTap: () {
+                if (subsOf(c.id!).isEmpty) {
+                  setState(() => expanded = null);
+                  widget.onSelect(c.id!);
+                } else {
+                  setState(() => expanded = expanded == c.id ? null : c.id);
+                }
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.all(3),
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  color: isSel(c) ? Color(c.color).withValues(alpha: 0.14) : null,
+                  border: Border.all(color: isSel(c) ? Color(c.color) : Colors.transparent, width: 1.5),
+                ),
+                child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  CatAvatar(icon: iconFor(c.icon), color: Color(c.color), size: 42),
+                  const SizedBox(height: 6),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: Text(context.nm(c.name),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 11.5, color: cs.onSurface)),
+                  ),
+                ]),
+              ),
+            ),
           InkWell(
             borderRadius: BorderRadius.circular(16),
-            onTap: () => onSelect(c.id!),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 200),
-              margin: const EdgeInsets.all(3),
-              padding: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                color: selectedId == c.id ? Color(c.color).withValues(alpha: 0.14) : null,
-                border: Border.all(
-                    color: selectedId == c.id ? Color(c.color) : Colors.transparent, width: 1.5),
+            onTap: () async {
+              final id = await showCategoryEditor(context, type: widget.type);
+              if (id != null) widget.onSelect(id);
+            },
+            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: cs.outlineVariant, width: 1.5)),
+                child: Icon(Icons.add_rounded, color: cs.onSurfaceVariant),
               ),
-              child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                CatAvatar(icon: iconFor(c.icon), color: Color(c.color), size: 42),
-                const SizedBox(height: 6),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 2),
-                  child: Text(context.nm(c.name),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 11.5, color: cs.onSurface)),
-                ),
-              ]),
-            ),
+              const SizedBox(height: 6),
+              Text(context.tr('new'), style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
+            ]),
           ),
-        InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () async {
-            final id = await showCategoryEditor(context, type: type);
-            if (id != null) onSelect(id);
-          },
-          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: cs.outlineVariant, width: 1.5)),
-              child: Icon(Icons.add_rounded, color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: 6),
-            Text(context.tr('new'), style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant)),
-          ]),
-        ),
-      ],
-    );
+        ],
+      ),
+      AnimatedSize(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        alignment: Alignment.topCenter,
+        child: exp == null
+            ? const SizedBox(width: double.infinity)
+            : Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Color(exp.color).withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Wrap(spacing: 8, runSpacing: 6, children: [
+                  ChoiceChip(
+                    label: Text(context.nm(exp.name)),
+                    selected: widget.selectedId == exp.id,
+                    onSelected: (_) => widget.onSelect(exp.id!),
+                  ),
+                  for (final s in expSubs)
+                    ChoiceChip(
+                      label: Text(context.nm(s.name)),
+                      selected: widget.selectedId == s.id,
+                      onSelected: (_) => widget.onSelect(s.id!),
+                    ),
+                  ActionChip(
+                    avatar: const Icon(Icons.add_rounded, size: 18),
+                    label: Text(context.tr('add_subcategory')),
+                    onPressed: () async {
+                      final id = await showCategoryEditor(context, type: widget.type, parentId: exp.id);
+                      if (id != null) widget.onSelect(id);
+                    },
+                  ),
+                ]),
+              ),
+      ),
+    ]);
   }
 }
 
@@ -134,17 +200,19 @@ final amountFormatters = <TextInputFormatter>[
   FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
 ];
 
-Future<int?> showCategoryEditor(BuildContext context, {Category? edit, TxType type = TxType.expense}) {
+Future<int?> showCategoryEditor(BuildContext context,
+    {Category? edit, TxType type = TxType.expense, int? parentId}) {
   return showModalBottomSheet<int>(
     context: context,
     isScrollControlled: true,
-    builder: (_) => _CategoryEditor(edit: edit, type: type),
+    builder: (_) => _CategoryEditor(edit: edit, type: type, parentId: parentId),
   );
 }
 
 class _CategoryEditor extends ConsumerStatefulWidget {
-  const _CategoryEditor({this.edit, required this.type});
+  const _CategoryEditor({this.edit, required this.type, this.parentId});
   final Category? edit;
+  final int? parentId;
   final TxType type;
   @override
   ConsumerState<_CategoryEditor> createState() => _CategoryEditorState();
@@ -155,6 +223,7 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
   late String icon;
   late int color;
   late TxType type;
+  int? parentId;
   bool _init = false;
 
   @override
@@ -164,6 +233,14 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
     icon = e?.icon ?? 'more';
     color = e?.color ?? palette[7];
     type = e?.type ?? widget.type;
+    parentId = e?.parentId ?? widget.parentId;
+    if (e == null && parentId != null) {
+      final p = ref.read(categoryMapProvider)[parentId];
+      if (p != null) {
+        icon = p.icon;
+        color = p.color;
+      }
+    }
   }
 
   @override
@@ -192,7 +269,8 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
         name: (e != null && n == shown) ? e.name : n,
         type: type,
         icon: icon,
-        color: color));
+        color: color,
+        parentId: parentId));
     if (mounted) Navigator.pop(context, id);
   }
 
@@ -226,6 +304,24 @@ class _CategoryEditorState extends ConsumerState<_CategoryEditor> {
               onSelectionChanged: (s) => setState(() => type = s.first),
             ),
           ],
+          const SizedBox(height: 14),
+          Builder(builder: (_) {
+            final all = ref.watch(categoriesProvider).value ?? [];
+            final hasKids = widget.edit?.id != null && all.any((c) => c.parentId == widget.edit!.id);
+            if (hasKids) return const SizedBox.shrink();
+            final options = all
+                .where((c) => c.parentId == null && c.type == type && c.id != widget.edit?.id)
+                .toList();
+            return DropdownButtonFormField<int?>(
+              initialValue: options.any((c) => c.id == parentId) ? parentId : null,
+              decoration: InputDecoration(labelText: context.tr('parent_category')),
+              items: [
+                DropdownMenuItem<int?>(value: null, child: Text(context.tr('none_top_level'))),
+                for (final c in options) DropdownMenuItem<int?>(value: c.id, child: Text(context.nm(c.name))),
+              ],
+              onChanged: (v) => setState(() => parentId = v),
+            );
+          }),
           const SizedBox(height: 16),
           Wrap(spacing: 10, runSpacing: 10, children: [
             for (final c in palette)

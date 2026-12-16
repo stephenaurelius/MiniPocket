@@ -27,7 +27,7 @@ class SummaryPage extends ConsumerWidget {
     final top = byCategory(txns, TxType.expense).entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
 
-    String catName(int? id) => cats[id] == null ? context.tr('uncategorized') : context.nm(cats[id]!.name);
+    String catName(int? id) => cats[id] == null ? context.tr('uncategorized') : catLabel(context.nm, cats[id]!, cats);
 
     String shareText() {
       final b = StringBuffer()

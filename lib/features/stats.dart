@@ -133,7 +133,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                               touched >= 0 && touched < byCat.length
                                   ? (cats[byCat[touched].key] == null
                                       ? context.tr('uncategorized')
-                                      : context.nm(cats[byCat[touched].key]!.name))
+                                      : catLabel(context.nm, cats[byCat[touched].key]!, cats))
                                   : context.tr('total'),
                               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 13)),
                           const SizedBox(height: 2),
@@ -155,7 +155,7 @@ class _StatsPageState extends ConsumerState<StatsPage> {
                           const SizedBox(width: 12),
                           Expanded(
                               child: Text(
-                                  cats[e.key] == null ? context.tr('uncategorized') : context.nm(cats[e.key]!.name),
+                                  cats[e.key] == null ? context.tr('uncategorized') : catLabel(context.nm, cats[e.key]!, cats),
                                   style: const TextStyle(fontWeight: FontWeight.w600))),
                           Text(percent(total == 0 ? 0 : e.value / total, digits: 1),
                               style: TextStyle(color: cs.onSurfaceVariant, fontSize: 12.5)),

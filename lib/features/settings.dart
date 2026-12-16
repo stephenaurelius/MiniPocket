@@ -207,7 +207,7 @@ class SettingsPage extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.account_balance_wallet_rounded),
             title: const Text('MiniPocket'),
-            subtitle: Text('${context.tr('version')} 1.2.3 · ${context.tr('offline_note')}'),
+            subtitle: Text('${context.tr('version')} 1.3.0 · ${context.tr('offline_note')}'),
           ),
         ),
       ]),
@@ -284,27 +284,46 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
           ),
         ),
         Expanded(
-          child: ListView.builder(
+          child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
-            itemCount: cats.length,
-            itemBuilder: (_, i) {
-              final c = cats[i];
-              return Card(
-                child: ListTile(
-                  leading: CatAvatar(icon: iconFor(c.icon), color: Color(c.color), size: 40),
-                  title: Text(context.nm(c.name), style: const TextStyle(fontWeight: FontWeight.w600)),
-                  onTap: () => showCategoryEditor(context, edit: c, type: type),
-                  trailing: IconButton(
-                    icon: const Icon(Icons.delete_outline_rounded),
-                    onPressed: () async {
-                      final ok = await confirm(context, context.tr('delete'), context.tr('delete_category_confirm'),
-                          okLabel: context.tr('delete'));
-                      if (ok) await ref.read(opsProvider).deleteCategory(c.id!);
-                    },
-                  ),
-                ),
-              );
-            },
+            children: [
+              for (final p in cats.where((c) => c.parentId == null)) ...[
+                () {
+                  final kids = cats.where((c) => c.parentId == p.id).toList();
+                  Widget tile(Category c, {bool sub = false}) => Card(
+                        margin: EdgeInsets.fromLTRB(sub ? 28 : 0, 0, 0, 6),
+                        child: ListTile(
+                          dense: sub,
+                          leading: CatAvatar(icon: iconFor(c.icon), color: Color(c.color), size: sub ? 34 : 40),
+                          title: Text(context.nm(c.name), style: const TextStyle(fontWeight: FontWeight.w600)),
+                          subtitle: !sub && kids.isNotEmpty
+                              ? Text('${kids.length} ${context.tr('subcategories').toLowerCase()}',
+                                  style: const TextStyle(fontSize: 12))
+                              : null,
+                          onTap: () => showCategoryEditor(context, edit: c, type: type),
+                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (!sub)
+                              IconButton(
+                                tooltip: context.tr('add_subcategory'),
+                                icon: const Icon(Icons.subdirectory_arrow_right_rounded),
+                                onPressed: () => showCategoryEditor(context, type: type, parentId: c.id),
+                              ),
+                            IconButton(
+                              icon: const Icon(Icons.delete_outline_rounded),
+                              onPressed: () async {
+                                final ok = await confirm(
+                                    context, context.tr('delete'), context.tr('delete_category_confirm'),
+                                    okLabel: context.tr('delete'));
+                                if (ok) await ref.read(opsProvider).deleteCategory(c.id!);
+                              },
+                            ),
+                          ]),
+                        ),
+                      );
+                  return Column(children: [tile(p), for (final k in kids) tile(k, sub: true)]);
+                }(),
+              ],
+            ],
           ),
         ),
       ]),

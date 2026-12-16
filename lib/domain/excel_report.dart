@@ -25,7 +25,7 @@ Uint8List buildExcelReport({
   final tr = l.tr;
   final catMap = {for (final c in categories) c.id!: c};
   final accMap = {for (final a in accounts) a.id!: a};
-  String catName(int? id) => catMap[id] == null ? tr('uncategorized') : l.nm(catMap[id]!.name);
+  String catName(int? id) => catMap[id] == null ? tr('uncategorized') : catLabel(l.nm, catMap[id]!, catMap);
   String accName(int? id) => accMap[id] == null ? '' : l.nm(accMap[id]!.name);
 
   final sorted = [...txns]..sort((a, b) => a.date.compareTo(b.date));

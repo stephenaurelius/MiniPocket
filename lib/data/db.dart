@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
+import 'default_subs.dart';
 import 'models.dart';
 
 const _expenseDefaults = [
@@ -33,11 +34,16 @@ class Repo {
 
   static Future<Repo> open({String? path}) async {
     final file = path ?? p.join(await getDatabasesPath(), 'minipocket.db');
-    final db = await openDatabase(file, version: 2,
+    final db = await openDatabase(file, version: 3,
         onUpgrade: (db, from, to) async {
           if (from < 2) {
             await db.execute("ALTER TABLE accounts ADD COLUMN currency TEXT NOT NULL DEFAULT ''");
             await db.execute('ALTER TABLE transactions ADD COLUMN to_amount REAL');
+          }
+          if (from < 3) {
+            await db.execute('ALTER TABLE categories ADD COLUMN parent_id INTEGER');
+            await _splitPrefixedCategories(db);
+            await _seedSubs(db);
           }
         },
         onCreate: (db, v) async {
@@ -47,7 +53,7 @@ class Repo {
         currency TEXT NOT NULL DEFAULT '')''');
       await db.execute('''CREATE TABLE categories(
         id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, type INTEGER NOT NULL,
-        icon TEXT NOT NULL, color INTEGER NOT NULL)''');
+        icon TEXT NOT NULL, color INTEGER NOT NULL, parent_id INTEGER)''');
       await db.execute('''CREATE TABLE transactions(
         id INTEGER PRIMARY KEY AUTOINCREMENT, type INTEGER NOT NULL, amount REAL NOT NULL,
         account_id INTEGER NOT NULL, to_account_id INTEGER, to_amount REAL, category_id INTEGER,
@@ -65,6 +71,46 @@ class Repo {
     return Repo(db);
   }
 
+  /// Turns older "Parent / Child" category names into real subcategories.
+  static Future<void> _splitPrefixedCategories(DatabaseExecutor db) async {
+    final rows = await db.query('categories', orderBy: 'id');
+    for (final r in rows) {
+      final name = r['name'] as String;
+      final i = name.indexOf(' / ');
+      if (i <= 0 || r['parent_id'] != null) continue;
+      final parentName = name.substring(0, i);
+      final childName = name.substring(i + 3);
+      final existing = await db.query('categories',
+          where: 'name = ? AND type = ? AND parent_id IS NULL', whereArgs: [parentName, r['type']]);
+      final parentId = existing.isNotEmpty
+          ? existing.first['id'] as int
+          : await db.insert('categories',
+              {'name': parentName, 'type': r['type'], 'icon': r['icon'], 'color': r['color']});
+      await db.update('categories', {'name': childName, 'parent_id': parentId},
+          where: 'id = ?', whereArgs: [r['id']]);
+    }
+  }
+
+  /// Adds the default subcategories under each untouched default category.
+  static Future<void> _seedSubs(DatabaseExecutor db) async {
+    for (final e in defaultSubcategories.entries) {
+      final parents = await db.query('categories', where: 'name = ? AND parent_id IS NULL', whereArgs: [e.key]);
+      if (parents.isEmpty) continue;
+      final p = parents.first;
+      final has = await db.query('categories', where: 'parent_id = ?', whereArgs: [p['id']], limit: 1);
+      if (has.isNotEmpty) continue;
+      for (final s in e.value) {
+        await db.insert('categories', {
+          'name': s,
+          'type': p['type'],
+          'icon': p['icon'],
+          'color': p['color'],
+          'parent_id': p['id'],
+        });
+      }
+    }
+  }
+
   static Future<void> _seed(DatabaseExecutor db) async {
     for (final c in _expenseDefaults) {
       await db.insert('categories',
@@ -74,6 +120,7 @@ class Repo {
       await db.insert('categories',
           Category(name: c.$1, type: TxType.income, icon: c.$2, color: c.$3).toMap());
     }
+    await _seedSubs(db);
     await db.insert('accounts',
         const Account(name: 'acc.cash', type: 'cash', color: 0xFF16A34A, icon: 'cash').toMap());
     await db.insert('accounts',
@@ -128,6 +175,7 @@ class Repo {
       await t.update('recurrings', {'category_id': null},
           where: 'category_id = ?', whereArgs: [id]);
       await t.delete('budgets', where: 'category_id = ?', whereArgs: [id]);
+      await t.update('categories', {'parent_id': null}, where: 'parent_id = ?', whereArgs: [id]);
       await t.delete('categories', where: 'id = ?', whereArgs: [id]);
     });
   }

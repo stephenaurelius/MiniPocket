@@ -27,7 +27,7 @@ class AccountsPage extends ConsumerWidget {
     final debts = accounts.fold(0.0, (s, a) => s + ((base[a.id] ?? 0) < 0 ? -base[a.id]! : 0));
 
     return Scaffold(
-      appBar: AppBar(title: Text(context.tr('accounts'))),
+      appBar: AppBar(title: Text(context.tr('accounts')), actions: const [HideAmountsButton(), SizedBox(width: 4)]),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => showAccountEditor(context),
         icon: const Icon(Icons.add_rounded),

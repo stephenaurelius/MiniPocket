@@ -3,7 +3,8 @@
 A clean, offline money manager for Android built with Flutter.
 
 ## Features
-- Income / expense / transfer transactions with categories, notes, dates
+- Income / expense / transfer transactions with categories and subcategories (e.g. Food > Lunch), notes, dates
+- Hide/show all amounts with an eye toggle
 - Accounts (cash, bank, card, e-wallet, savings, investment) with balances
 - Monthly navigation, search and filters
 - Stats with pie / bar / line charts; monthly summary

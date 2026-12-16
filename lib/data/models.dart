@@ -50,6 +50,7 @@ class Category {
   final TxType type;
   final String icon;
   final int color;
+  final int? parentId;
 
   const Category({
     this.id,
@@ -57,6 +58,7 @@ class Category {
     required this.type,
     required this.icon,
     required this.color,
+    this.parentId,
   });
 
   Map<String, Object?> toMap() => {
@@ -65,6 +67,7 @@ class Category {
         'type': type.index,
         'icon': icon,
         'color': color,
+        'parent_id': parentId,
       };
 
   factory Category.fromMap(Map<String, Object?> m) => Category(
@@ -73,6 +76,7 @@ class Category {
         type: TxType.values[m['type'] as int],
         icon: m['icon'] as String,
         color: m['color'] as int,
+        parentId: m['parent_id'] as int?,
       );
 }
 
@@ -227,4 +231,10 @@ class Recurring {
         anchor: m['anchor'] as int,
         active: (m['active'] as int) == 1,
       );
+}
+
+/// Display label of a category: "Parent / Child" for subcategories.
+String catLabel(String Function(String) nm, Category c, Map<int, Category> all) {
+  final p = c.parentId == null ? null : all[c.parentId];
+  return p == null ? nm(c.name) : '${nm(p.name)} / ${nm(c.name)}';
 }

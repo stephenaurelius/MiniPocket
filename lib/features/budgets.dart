@@ -39,7 +39,10 @@ class BudgetOverview extends ConsumerWidget {
           child: Builder(builder: (_) {
             final b = shown[i];
             final cat = cats[b.categoryId];
-            final s = b.categoryId == null ? totalSpent : (spent[b.categoryId] ?? 0);
+            final s = b.categoryId == null
+                ? totalSpent
+                : (spent[b.categoryId] ?? 0) +
+                    cats.values.where((c) => c.parentId == b.categoryId).fold<double>(0, (a, c) => a + (spent[c.id] ?? 0));
             final ratio = b.amount <= 0 ? 0.0 : s / b.amount;
             final color = budgetColor(ratio);
             final remaining = b.amount - s;
@@ -55,7 +58,7 @@ class BudgetOverview extends ConsumerWidget {
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                      Text(b.categoryId == null ? context.tr('overall_budget') : context.nm(cat?.name ?? '?'),
+                      Text(b.categoryId == null ? context.tr('overall_budget') : cat == null ? '?' : catLabel(context.nm, cat, cats),
                           style: const TextStyle(fontWeight: FontWeight.w700)),
                       Text('${fmt.money(s)} / ${fmt.money(b.amount)}',
                           style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
@@ -198,7 +201,7 @@ class _BudgetEditorState extends ConsumerState<_BudgetEditor> {
                   for (final c in cats)
                     ChoiceChip(
                       avatar: Icon(iconFor(c.icon), size: 16, color: Color(c.color)),
-                      label: Text(context.nm(c.name)),
+                      label: Text(catLabel(context.nm, c, ref.watch(categoryMapProvider))),
                       selected: categoryId == c.id,
                       onSelected: (_) => setState(() => categoryId = c.id),
                     ),

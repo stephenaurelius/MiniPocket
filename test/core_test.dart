@@ -129,7 +129,7 @@ void main() {
       expect(plan.txns.single.amount, 50000);
     });
 
-    test('subcategories are prefixed with their parent and unused ones dropped', () {
+    test('subcategories keep their parent link and deleted unused ones are dropped', () {
       final plan = planMmbak({
         'ASSETS': [],
         'INOUTCOME': [
@@ -139,9 +139,11 @@ void main() {
           {'uid': 'p', 'NAME': 'Food', 'TYPE': 1, 'pUid': '0'},
           {'uid': 's1', 'NAME': 'Lunch', 'TYPE': 1, 'pUid': 'p'},
           {'uid': 's2', 'NAME': 'Dinner', 'TYPE': 1, 'pUid': 'p'},
+          {'uid': 's3', 'NAME': 'Old', 'TYPE': 1, 'pUid': 'p', 'C_IS_DEL': 1},
         ],
       });
-      expect(plan.categories.map((c) => c.name), ['Food', 'Food / Lunch']);
+      expect(plan.categories.map((c) => c.name), ['Food', 'Lunch', 'Dinner']);
+      expect(plan.categories.map((c) => c.parentUid), [null, 'p', 'p']);
     });
 
     test('hidden accounts are skipped and transfers to them become plain entries', () {

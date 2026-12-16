@@ -319,7 +319,7 @@ class _TxnDetail extends ConsumerWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            isTransfer ? context.tr('transfer') : (cat == null ? context.tr('uncategorized') : context.nm(cat.name)),
+            isTransfer ? context.tr('transfer') : (cat == null ? context.tr('uncategorized') : catLabel(context.nm, cat, ref.watch(categoryMapProvider))),
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
           ),
           Text(tfmt.money(t.amount),

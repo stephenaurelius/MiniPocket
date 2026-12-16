@@ -53,7 +53,7 @@ class RecurringPage extends ConsumerWidget {
                               Text(
                                   r.note.isNotEmpty
                                       ? r.note
-                                      : (cat == null ? context.tr('uncategorized') : context.nm(cat.name)),
+                                      : (cat == null ? context.tr('uncategorized') : catLabel(context.nm, cat, cats)),
                                   style: const TextStyle(fontWeight: FontWeight.w700)),
                               Text(
                                   '${context.tr('freq_${r.frequency.name}')} • ${context.tr('next_on', {'d': fmt.date(r.next)})}'
