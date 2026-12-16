@@ -20,13 +20,42 @@ class CategoryGrid extends ConsumerStatefulWidget {
 }
 
 class _CategoryGridState extends ConsumerState<CategoryGrid> {
-  int? expanded;
-
-  @override
-  void initState() {
-    super.initState();
-    final sel = ref.read(categoryMapProvider)[widget.selectedId];
-    expanded = sel?.parentId;
+  Future<void> _pickSub(Category parent) async {
+    final id = await showModalBottomSheet<int>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Consumer(builder: (ctx, ref, _) {
+        final subs = (ref.watch(categoriesProvider).value ?? []).where((c) => c.parentId == parent.id).toList();
+        final cs = Theme.of(ctx).colorScheme;
+        return SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.7),
+            child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(12, 0, 12, 12), children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                child: Text(ctx.nm(parent.name), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+              ),
+              for (final s in subs)
+                ListTile(
+                  leading: CatAvatar(icon: iconFor(parent.icon), color: Color(parent.color), size: 36),
+                  title: Text(ctx.nm(s.name)),
+                  trailing: widget.selectedId == s.id ? Icon(Icons.check_rounded, color: cs.primary) : null,
+                  onTap: () => Navigator.pop(ctx, s.id),
+                ),
+              ListTile(
+                leading: Icon(Icons.add_rounded, color: cs.onSurfaceVariant),
+                title: Text(ctx.tr('add_subcategory')),
+                onTap: () async {
+                  final nid = await showCategoryEditor(ctx, type: parent.type, parentId: parent.id);
+                  if (nid != null && ctx.mounted) Navigator.pop(ctx, nid);
+                },
+              ),
+            ]),
+          ),
+        );
+      }),
+    );
+    if (id != null) widget.onSelect(id);
   }
 
   @override
@@ -36,8 +65,6 @@ class _CategoryGridState extends ConsumerState<CategoryGrid> {
     final tops = all.where((c) => c.parentId == null).toList();
     List<Category> subsOf(int id) => all.where((c) => c.parentId == id).toList();
     final selParent = all.where((c) => c.id == widget.selectedId).map((c) => c.parentId).firstOrNull;
-    final exp = tops.where((c) => c.id == expanded).firstOrNull;
-    final expSubs = exp == null ? <Category>[] : subsOf(exp.id!);
     bool isSel(Category c) => widget.selectedId == c.id || selParent == c.id;
 
     return Column(mainAxisSize: MainAxisSize.min, children: [
@@ -52,10 +79,9 @@ class _CategoryGridState extends ConsumerState<CategoryGrid> {
               borderRadius: BorderRadius.circular(16),
               onTap: () {
                 if (subsOf(c.id!).isEmpty) {
-                  setState(() => expanded = null);
                   widget.onSelect(c.id!);
                 } else {
-                  setState(() => expanded = expanded == c.id ? null : c.id);
+                  _pickSub(c);
                 }
               },
               child: AnimatedContainer(
@@ -101,43 +127,6 @@ class _CategoryGridState extends ConsumerState<CategoryGrid> {
             ]),
           ),
         ],
-      ),
-      AnimatedSize(
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        alignment: Alignment.topCenter,
-        child: exp == null
-            ? const SizedBox(width: double.infinity)
-            : Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(top: 4),
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Color(exp.color).withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Wrap(spacing: 8, runSpacing: 6, children: [
-                  ChoiceChip(
-                    label: Text(context.nm(exp.name)),
-                    selected: widget.selectedId == exp.id,
-                    onSelected: (_) => widget.onSelect(exp.id!),
-                  ),
-                  for (final s in expSubs)
-                    ChoiceChip(
-                      label: Text(context.nm(s.name)),
-                      selected: widget.selectedId == s.id,
-                      onSelected: (_) => widget.onSelect(s.id!),
-                    ),
-                  ActionChip(
-                    avatar: const Icon(Icons.add_rounded, size: 18),
-                    label: Text(context.tr('add_subcategory')),
-                    onPressed: () async {
-                      final id = await showCategoryEditor(context, type: widget.type, parentId: exp.id);
-                      if (id != null) widget.onSelect(id);
-                    },
-                  ),
-                ]),
-              ),
       ),
     ]);
   }

@@ -207,7 +207,7 @@ class SettingsPage extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.account_balance_wallet_rounded),
             title: const Text('MiniPocket'),
-            subtitle: Text('${context.tr('version')} 1.3.0 · ${context.tr('offline_note')}'),
+            subtitle: Text('${context.tr('version')} 1.3.1 · ${context.tr('offline_note')}'),
           ),
         ),
       ]),
@@ -287,46 +287,81 @@ class _CategoriesPageState extends ConsumerState<CategoriesPage> {
           child: ListView(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 90),
             children: [
-              for (final p in cats.where((c) => c.parentId == null)) ...[
-                () {
-                  final kids = cats.where((c) => c.parentId == p.id).toList();
-                  Widget tile(Category c, {bool sub = false}) => Card(
-                        margin: EdgeInsets.fromLTRB(sub ? 28 : 0, 0, 0, 6),
-                        child: ListTile(
-                          dense: sub,
-                          leading: CatAvatar(icon: iconFor(c.icon), color: Color(c.color), size: sub ? 34 : 40),
-                          title: Text(context.nm(c.name), style: const TextStyle(fontWeight: FontWeight.w600)),
-                          subtitle: !sub && kids.isNotEmpty
-                              ? Text('${kids.length} ${context.tr('subcategories').toLowerCase()}',
-                                  style: const TextStyle(fontSize: 12))
-                              : null,
-                          onTap: () => showCategoryEditor(context, edit: c, type: type),
-                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            if (!sub)
-                              IconButton(
-                                tooltip: context.tr('add_subcategory'),
-                                icon: const Icon(Icons.subdirectory_arrow_right_rounded),
-                                onPressed: () => showCategoryEditor(context, type: type, parentId: c.id),
-                              ),
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline_rounded),
-                              onPressed: () async {
-                                final ok = await confirm(
-                                    context, context.tr('delete'), context.tr('delete_category_confirm'),
-                                    okLabel: context.tr('delete'));
-                                if (ok) await ref.read(opsProvider).deleteCategory(c.id!);
-                              },
-                            ),
-                          ]),
-                        ),
-                      );
-                  return Column(children: [tile(p), for (final k in kids) tile(k, sub: true)]);
-                }(),
-              ],
+              for (final c in cats.where((c) => c.parentId == null))
+                Card(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  child: ListTile(
+                    leading: CatAvatar(icon: iconFor(c.icon), color: Color(c.color), size: 40),
+                    title: Text(context.nm(c.name), style: const TextStyle(fontWeight: FontWeight.w600)),
+                    subtitle: Text('${cats.where((k) => k.parentId == c.id).length} ${context.tr('subcategories').toLowerCase()}',
+                        style: const TextStyle(fontSize: 12)),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.push(
+                        context, MaterialPageRoute(builder: (_) => CategoryDetailPage(categoryId: c.id!))),
+                  ),
+                ),
             ],
           ),
         ),
       ]),
+    );
+  }
+}
+
+class CategoryDetailPage extends ConsumerWidget {
+  const CategoryDetailPage({super.key, required this.categoryId});
+  final int categoryId;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final all = ref.watch(categoriesProvider).value ?? <Category>[];
+    final c = all.where((k) => k.id == categoryId).firstOrNull;
+    if (c == null) return const Scaffold();
+    final subs = all.where((k) => k.parentId == c.id).toList();
+    Future<void> remove(Category x, {bool pop = false}) async {
+      final ok = await confirm(context, context.tr('delete'), context.tr('delete_category_confirm'),
+          okLabel: context.tr('delete'));
+      if (!ok) return;
+      await ref.read(opsProvider).deleteCategory(x.id!);
+      if (pop && context.mounted) Navigator.pop(context);
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(context.nm(c.name)),
+        actions: [
+          IconButton(
+              icon: const Icon(Icons.edit_rounded),
+              tooltip: context.tr('edit'),
+              onPressed: () => showCategoryEditor(context, edit: c, type: c.type)),
+          IconButton(
+              icon: const Icon(Icons.delete_outline_rounded), onPressed: () => remove(c, pop: true)),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => showCategoryEditor(context, type: c.type, parentId: c.id),
+        icon: const Icon(Icons.add_rounded),
+        label: Text(context.tr('add_subcategory')),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 90),
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(context.tr('subcategories'), style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          for (final s in subs)
+            Card(
+              margin: const EdgeInsets.only(bottom: 6),
+              child: ListTile(
+                leading: CatAvatar(icon: iconFor(s.icon), color: Color(s.color), size: 36),
+                title: Text(context.nm(s.name), style: const TextStyle(fontWeight: FontWeight.w600)),
+                onTap: () => showCategoryEditor(context, edit: s, type: s.type),
+                trailing: IconButton(icon: const Icon(Icons.delete_outline_rounded), onPressed: () => remove(s)),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
