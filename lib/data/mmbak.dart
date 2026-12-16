@@ -133,15 +133,12 @@ String _iconForName(String name) {
 }
 
 DateTime _date(Map<String, Object?> r) {
-  final w = _str(r['WDATE']);
-  final parsed = DateTime.tryParse(w.replaceFirst(' ', 'T'));
-  if (parsed != null) return parsed;
   final z = _num(r['ZDATE']);
   if (z > 1e11) return DateTime.fromMillisecondsSinceEpoch(z.toInt());
   if (z > 0) return DateTime.fromMillisecondsSinceEpoch((z * 1000).toInt());
-  return DateTime.now();
+  final w = _str(r['WDATE']);
+  return DateTime.tryParse(w.replaceFirst(' ', 'T')) ?? DateTime.now();
 }
-
 /// Pure conversion of raw table rows (table name -> rows) into a [MmbakPlan].
 MmbakPlan planMmbak(Map<String, Rows> t) {
   for (final req in ['INOUTCOME', 'ASSETS']) {
@@ -194,25 +191,26 @@ MmbakPlan planMmbak(Map<String, Rows> t) {
   final usedCats = <String>{
     for (final r in rows('INOUTCOME')) _str(r['ctgUid']),
   };
+  final catName = {for (final c in catRows) _str(c['uid']): _str(c['NAME']).trim()};
   for (final c in catRows) {
     final uid = _str(c['uid']);
-    if (_truthy(c['C_IS_DEL']) && !usedCats.contains(uid)) continue;
-    final name = _str(c['NAME']).trim();
+    final parentUid = _str(c['pUid']);
+    final isSub = parentUid.isNotEmpty && parentUid != '0' && catName.containsKey(parentUid);
+    final used = usedCats.contains(uid);
+    if (!used && (_truthy(c['C_IS_DEL']) || isSub)) continue;
+    var name = _str(c['NAME']).trim();
     if (name.isEmpty) continue;
+    if (isSub) name = '${catName[parentUid]} / $name';
     final type = _num(c['TYPE']) == 0 ? TxType.income : TxType.expense;
     final idx = plan.categories.length;
     plan.categories.add(PlanCategory(
         uid, name, type, _iconForName(name), palette[idx % palette.length]));
   }
-
   // transactions
   final accountCurrency = {for (final a in plan.accounts) a.uid: a.currency};
   final catUids = {for (final c in plan.categories) c.uid};
   double inAccount(Map<String, Object?> r, String accUid) {
     final amount = _num(r['ZMONEY']).abs();
-    final txCur = isoByUid[_str(r['currencyUid'])];
-    final accCur = accountCurrency[accUid];
-    if (txCur == null || accCur == null || txCur == accCur) return amount;
     final conv = _num(r['AMOUNT_ACCOUNT']).abs();
     return conv > 0 ? conv : amount;
   }

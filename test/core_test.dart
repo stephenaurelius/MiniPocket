@@ -129,6 +129,21 @@ void main() {
       expect(plan.txns.single.amount, 50000);
     });
 
+    test('subcategories are prefixed with their parent and unused ones dropped', () {
+      final plan = planMmbak({
+        'ASSETS': [],
+        'INOUTCOME': [
+          {'uid': 'x', 'assetUid': 'none', 'ctgUid': 's1', 'DO_TYPE': '1', 'IS_DEL': 0},
+        ],
+        'ZCATEGORY': [
+          {'uid': 'p', 'NAME': 'Food', 'TYPE': 1, 'pUid': '0'},
+          {'uid': 's1', 'NAME': 'Lunch', 'TYPE': 1, 'pUid': 'p'},
+          {'uid': 's2', 'NAME': 'Dinner', 'TYPE': 1, 'pUid': 'p'},
+        ],
+      });
+      expect(plan.categories.map((c) => c.name), ['Food', 'Food / Lunch']);
+    });
+
     test('rateBetween converts through USD rates', () {
       expect(rateBetween('USD', 'USD', {}, 'USD'), 1);
       expect(rateBetween('', 'USD', {}, 'USD'), 1);
