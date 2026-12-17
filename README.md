@@ -1,5 +1,11 @@
 # MiniPocket
 
+<p align="center"><img src="docs/preview.jpg" alt="
+MiniPocket
+ preview" width="100%"></p>
+
+<sub>Concept preview illustration of the app.</sub>
+
 A clean, offline money manager for Android built with Flutter.
 
 ## Features
