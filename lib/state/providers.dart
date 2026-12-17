@@ -31,6 +31,7 @@ class Settings {
   final String? pinHash;
   final Map<String, double> rates; // custom USD value of 1 unit per currency
   final bool autoRates;
+  final String backupFreq;
   final int ratesUpdated;
 
   const Settings({
@@ -45,6 +46,7 @@ class Settings {
     required this.pinHash,
     this.rates = const {},
     this.autoRates = true,
+    this.backupFreq = 'change',
     this.ratesUpdated = 0,
   });
 }
@@ -79,6 +81,7 @@ class SettingsNotifier extends Notifier<Settings> {
       pinHash: _p.getString('pin'),
       rates: _loadRates(_p.getString('rates')),
       autoRates: _p.getBool('autoRates') ?? true,
+      backupFreq: _p.getString('backupFreq') ?? 'change',
       ratesUpdated: _p.getInt('ratesUpdated') ?? 0,
     );
   }
@@ -96,6 +99,7 @@ class SettingsNotifier extends Notifier<Settings> {
     bool clearPin = false,
     Map<String, double>? rates,
     bool? autoRates,
+    String? backupFreq,
     int? ratesUpdated,
   }) =>
       Settings(
@@ -110,6 +114,7 @@ class SettingsNotifier extends Notifier<Settings> {
         pinHash: clearPin ? null : (pinHash ?? state.pinHash),
         rates: rates ?? state.rates,
         autoRates: autoRates ?? state.autoRates,
+        backupFreq: backupFreq ?? state.backupFreq,
         ratesUpdated: ratesUpdated ?? state.ratesUpdated,
       );
 
@@ -142,6 +147,11 @@ class SettingsNotifier extends Notifier<Settings> {
     }
     _p.setString('rates', jsonEncode(m));
     state = _copy(rates: m);
+  }
+
+  void setBackupFreq(String v) {
+    _p.setString('backupFreq', v);
+    state = _copy(backupFreq: v);
   }
 
   void setAutoRates(bool v) {

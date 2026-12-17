@@ -82,6 +82,7 @@ const Map<String, String> stringsId = {
   'notif_open_settings': 'Buka akses notifikasi', 'notif_restricted_help': 'Opsi abu-abu?', 'notif_account': 'Tambah ke akun', 'notif_auto': 'Tambah otomatis', 'notif_auto_desc': 'Lewati peninjauan dan langsung simpan transaksi yang terdeteksi (tanpa kategori).',
   'notif_detected': 'Terdeteksi', 'notif_clear': 'Hapus semua', 'notif_none': 'Belum ada yang terdeteksi. Lakukan transaksi BCA dan akan muncul di sini.', 'notif_dismiss': 'Abaikan',
   'auto_rates': 'Perbarui kurs otomatis', 'rates_updated': 'Terakhir diperbarui', 'update_rates_now': 'Perbarui sekarang', 'rates_ok': 'Kurs diperbarui', 'rates_fail': 'Gagal mengambil kurs. Periksa koneksi Anda.',
+'backup_schedule': 'Cadangan otomatis', 'freq_change': 'Setiap ada perubahan', 'freq_hour': 'Setiap jam', 'freq_day': 'Setiap hari', 'freq_week': 'Setiap minggu', 'freq_month': 'Setiap bulan', 'freq_year': 'Setiap tahun', 'freq_never': 'Tidak pernah (manual)',
 // default subcategories
   'cat.food.lunch': 'Makan siang',
   'cat.food.dinner': 'Makan malam',

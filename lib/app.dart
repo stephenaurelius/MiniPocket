@@ -26,6 +26,7 @@ class _MiniPocketAppState extends ConsumerState<MiniPocketApp> with WidgetsBindi
       ref.read(opsProvider).processRecurring();
       ref.read(notifProvider.notifier).sync();
       ref.read(settingsProvider.notifier).refreshRates();
+      ref.read(cloudProvider.notifier).checkDue();
     });
   }
 
@@ -43,6 +44,7 @@ class _MiniPocketAppState extends ConsumerState<MiniPocketApp> with WidgetsBindi
       ref.read(opsProvider).processRecurring();
       ref.read(notifProvider.notifier).sync();
       ref.read(settingsProvider.notifier).refreshRates();
+      ref.read(cloudProvider.notifier).checkDue();
     }
   }
 

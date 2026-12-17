@@ -217,7 +217,7 @@ class SettingsPage extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.account_balance_wallet_rounded),
             title: const Text('MiniPocket'),
-            subtitle: Text('${context.tr('version')} 1.4.2 · ${context.tr('offline_note')}'),
+            subtitle: Text('${context.tr('version')} 1.5.0 · ${context.tr('offline_note')}'),
           ),
         ),
       ]),
@@ -489,6 +489,29 @@ class _CloudTile extends ConsumerWidget {
                 await n.uploadNow(manual: true);
                 if (context.mounted) snack(context, context.tr('done'));
               },
+      ),
+      ListTile(
+        leading: const Icon(Icons.schedule_rounded),
+        title: Text(context.tr('backup_schedule')),
+        subtitle: Text(context.tr('freq_${ref.watch(settingsProvider).backupFreq}')),
+        onTap: () async {
+          final cur = ref.read(settingsProvider).backupFreq;
+          final v = await showDialog<String>(
+            context: context,
+            builder: (ctx) => SimpleDialog(
+              title: Text(context.tr('backup_schedule')),
+              children: [
+                for (final f in ['change', 'hour', 'day', 'week', 'month', 'year', 'never'])
+                  ListTile(
+                    title: Text(context.tr('freq_$f')),
+                    trailing: f == cur ? const Icon(Icons.check_rounded) : null,
+                    onTap: () => Navigator.pop(ctx, f),
+                  ),
+              ],
+            ),
+          );
+          if (v != null) ref.read(settingsProvider.notifier).setBackupFreq(v);
+        },
       ),
       ListTile(
         leading: const Icon(Icons.cloud_download_rounded),

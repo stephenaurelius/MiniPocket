@@ -89,10 +89,37 @@ class CloudNotifier extends Notifier<CloudState> {
     }
   }
 
+  static const _every = {
+    'hour': Duration(hours: 1),
+    'day': Duration(days: 1),
+    'week': Duration(days: 7),
+    'month': Duration(days: 30),
+    'year': Duration(days: 365),
+  };
+
+  bool _due() {
+    final freq = ref.read(settingsProvider).backupFreq;
+    if (freq == 'never') return false;
+    final gap = _every[freq];
+    if (gap == null) return true;
+    final last = state.lastSync;
+    return last == null || DateTime.now().difference(last) >= gap;
+  }
+
+  /// Called after data changes: backs up shortly after, if the chosen schedule allows.
   void schedule() {
     if (!state.signedIn || !(ref.read(prefsProvider).getBool(_prefOn) ?? false)) return;
+    if (!_due()) return;
     _timer?.cancel();
     _timer = Timer(const Duration(seconds: 8), uploadNow);
+  }
+
+  /// Called on launch/resume: backs up when the scheduled interval has elapsed.
+  void checkDue() {
+    if (!state.signedIn || state.busy || !(ref.read(prefsProvider).getBool(_prefOn) ?? false)) return;
+    final freq = ref.read(settingsProvider).backupFreq;
+    if (freq == 'change' || !_due()) return;
+    uploadNow();
   }
 
   Future<void> uploadNow({bool manual = false}) async {
