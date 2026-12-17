@@ -34,10 +34,10 @@ class PendingNotif {
 
 final _amountRe = RegExp(r'(?:Rp|IDR)\.?\s*([0-9][0-9.,]*)', caseSensitive: false);
 final _incomeRe = RegExp(
-    r'dana masuk|uang masuk|transfer masuk|menerima|diterima|terima dana|kredit|credit|received|incoming|setoran|\bmasuk\b|\bcr\b',
+    r'pemasukan|dana masuk|uang masuk|transfer masuk|menerima|diterima|terima dana|kredit|credit|received|incoming|setoran|\bmasuk\b|\bcr\b',
     caseSensitive: false);
 final _expenseRe = RegExp(
-    r'keluar|pembayaran|bayar|debit|belanja|pembelian|transaksi|tarik tunai|top.?up|payment|purchase|transfer berhasil|berhasil dikirim|kirim|qris|\bdb\b',
+    r'pengeluaran|keluar|pembayaran|bayar|debit|belanja|pembelian|transaksi|tarik tunai|top.?up|payment|purchase|transfer berhasil|berhasil dikirim|kirim|qris|\bdb\b',
     caseSensitive: false);
 final _ignoreRe = RegExp(r'\botp\b|kode (verifikasi|rahasia)|password|promo|cashback|diskon', caseSensitive: false);
 
@@ -76,6 +76,7 @@ PendingNotif? parseBankNotification(String id, String title, String text, DateTi
     return null;
   }
   var note = text.trim().isEmpty ? title.trim() : text.trim();
+  note = note.replaceFirst(RegExp(r'^Financial Diary:\s*', caseSensitive: false), '');
   note = note.replaceAll(RegExp(r'\s+'), ' ');
   if (note.length > 90) note = '${note.substring(0, 90)}...';
   return PendingNotif(id: id, type: type, amount: amount, note: note, time: time);

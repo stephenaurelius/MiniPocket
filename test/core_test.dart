@@ -98,6 +98,14 @@ void main() {
   });
 
   group('bank notifications', () {
+    test('BCA mobile financial diary', () {
+      final e = parseBankNotification('1', 'BCA mobile', 'Financial Diary: Pengeluaran sebesar IDR 10,000.00 di kategori Transfer Rekening.', DateTime(2026));
+      expect(e!.type, TxType.expense);
+      expect(e.amount, 10000);
+      final i = parseBankNotification('2', 'BCA mobile', 'Financial Diary: Pemasukan sebesar IDR 202,500.00 dari ****HEN di kategori Transfer Rekening.', DateTime(2026));
+      expect(i!.type, TxType.income);
+      expect(i.amount, 202500);
+    });
     final t = DateTime(2026, 12, 17);
     test('income and expense are detected with Indonesian amounts', () {
       final inc = parseBankNotification('1', 'myBCA', 'Dana masuk Rp1.500.000,00 dari BUDI', t)!;

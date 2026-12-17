@@ -12,10 +12,7 @@ object NotifStore {
 
     /** Apps whose notifications are captured (BCA mobile banking apps). */
     val packages = setOf(
-        "com.bca.mybca.omni.android", // myBCA
         "com.bca", // BCA mobile
-        "id.co.bca.klikbca",
-        "com.bca.bcaid",
     )
 
     @Synchronized
