@@ -217,7 +217,7 @@ class SettingsPage extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.account_balance_wallet_rounded),
             title: const Text('MiniPocket'),
-            subtitle: Text('${context.tr('version')} 1.5.0 · ${context.tr('offline_note')}'),
+            subtitle: Text('${context.tr('version')} 1.5.1 · ${context.tr('offline_note')}'),
           ),
         ),
       ]),
