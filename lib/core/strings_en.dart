@@ -94,7 +94,8 @@ const Map<String, String> stringsEn = {
   'notif_desc': 'MiniPocket reads BCA app notifications on this phone only, finds payments and incoming money, and lets you add them as transactions. Nothing is sent anywhere.',
   'notif_open_settings': 'Open notification access', 'notif_restricted_help': 'Option greyed out?', 'notif_account': 'Add to account', 'notif_auto': 'Add automatically', 'notif_auto_desc': 'Skip review and save detected transactions straight away (no category).',
   'notif_detected': 'Detected', 'notif_clear': 'Clear all', 'notif_none': 'Nothing detected yet. Make a BCA transaction and it will show up here.', 'notif_dismiss': 'Dismiss',
-  // default subcategories
+  'auto_rates': 'Auto-update rates', 'rates_updated': 'Last updated', 'update_rates_now': 'Update now', 'rates_ok': 'Rates updated', 'rates_fail': 'Could not fetch rates. Check your connection.',
+// default subcategories
   'cat.food.lunch': 'Lunch',
   'cat.food.dinner': 'Dinner',
   'cat.food.breakfast': 'Breakfast',

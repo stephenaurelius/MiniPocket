@@ -11,6 +11,7 @@ class CloudService {
   bool _inited = false;
   String serverClientId = '';
   GoogleSignInAccount? user;
+  bool allowUi = false;
 
   Future<void> _init() async {
     if (_inited) return;
@@ -40,10 +41,13 @@ class CloudService {
   }
 
   Future<String> _token() async {
-    final u = user;
-    if (u == null) throw StateError('Not signed in');
-    final c = u.authorizationClient;
-    final a = await c.authorizationForScopes(_scopes) ?? await c.authorizeScopes(_scopes);
+    await _init();
+    var a = await (user?.authorizationClient ?? GoogleSignIn.instance.authorizationClient).authorizationForScopes(_scopes);
+    if (a == null) {
+      if (!allowUi) throw StateError('needs-auth');
+      user ??= await GoogleSignIn.instance.attemptLightweightAuthentication() ?? await GoogleSignIn.instance.authenticate();
+      a = await user!.authorizationClient.authorizeScopes(_scopes);
+    }
     return a.accessToken;
   }
 

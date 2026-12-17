@@ -81,7 +81,8 @@ const Map<String, String> stringsId = {
   'notif_desc': 'MiniPocket membaca notifikasi aplikasi BCA hanya di ponsel ini, mencari pembayaran dan uang masuk, lalu kamu bisa menambahkannya sebagai transaksi. Tidak ada data yang dikirim ke mana pun.',
   'notif_open_settings': 'Buka akses notifikasi', 'notif_restricted_help': 'Opsi abu-abu?', 'notif_account': 'Tambah ke akun', 'notif_auto': 'Tambah otomatis', 'notif_auto_desc': 'Lewati peninjauan dan langsung simpan transaksi yang terdeteksi (tanpa kategori).',
   'notif_detected': 'Terdeteksi', 'notif_clear': 'Hapus semua', 'notif_none': 'Belum ada yang terdeteksi. Lakukan transaksi BCA dan akan muncul di sini.', 'notif_dismiss': 'Abaikan',
-  // default subcategories
+  'auto_rates': 'Perbarui kurs otomatis', 'rates_updated': 'Terakhir diperbarui', 'update_rates_now': 'Perbarui sekarang', 'rates_ok': 'Kurs diperbarui', 'rates_fail': 'Gagal mengambil kurs. Periksa koneksi Anda.',
+// default subcategories
   'cat.food.lunch': 'Makan siang',
   'cat.food.dinner': 'Makan malam',
   'cat.food.breakfast': 'Sarapan',

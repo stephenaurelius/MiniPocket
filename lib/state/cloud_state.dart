@@ -7,6 +7,7 @@ import 'providers.dart';
 
 const _prefOn = 'cloud_on';
 const _prefLast = 'cloud_last';
+const _prefEmail = 'cloud_email';
 const prefClientId = 'cloud_cid';
 const defaultClientId = '582547453322-g6p1kjqu4rhqjlaovabvj7hrp15olp5q.apps.googleusercontent.com';
 
@@ -28,16 +29,8 @@ class CloudNotifier extends Notifier<CloudState> {
     ref.onDispose(() => _timer?.cancel());
     final last = ref.read(prefsProvider).getInt(_prefLast);
     _svc.serverClientId = clientId;
-    Future.microtask(_resume);
-    return CloudState(lastSync: last == null ? null : DateTime.fromMillisecondsSinceEpoch(last));
-  }
-
-  Future<void> _resume() async {
-    if (!(ref.read(prefsProvider).getBool(_prefOn) ?? false)) return;
-    try {
-      final email = await _svc.silent();
-      if (email != null) state = CloudState(email: email, lastSync: state.lastSync);
-    } catch (_) {}
+    final saved = (ref.read(prefsProvider).getBool(_prefOn) ?? false) ? ref.read(prefsProvider).getString(_prefEmail) : null;
+    return CloudState(email: saved, lastSync: last == null ? null : DateTime.fromMillisecondsSinceEpoch(last));
   }
 
   String get clientId => ref.read(prefsProvider).getString(prefClientId) ?? defaultClientId;
@@ -50,8 +43,10 @@ class CloudNotifier extends Notifier<CloudState> {
   /// Signs in. Returns true when the cloud already holds a backup.
   Future<bool> signIn() async {
     state = CloudState(lastSync: state.lastSync, busy: true);
+    _svc.allowUi = true;
     try {
       final email = await _svc.signIn();
+      await ref.read(prefsProvider).setString(_prefEmail, email);
       state = CloudState(email: email, lastSync: state.lastSync, busy: true);
       final has = await _svc.hasBackup();
       state = CloudState(email: email, lastSync: state.lastSync);
@@ -71,6 +66,8 @@ class CloudNotifier extends Notifier<CloudState> {
   Future<void> signOut() async {
     _timer?.cancel();
     await ref.read(prefsProvider).setBool(_prefOn, false);
+    await ref.read(prefsProvider).remove(_prefEmail);
+    _svc.user = null;
     try {
       await _svc.signOut();
     } catch (_) {}
@@ -80,6 +77,7 @@ class CloudNotifier extends Notifier<CloudState> {
   /// Replaces local data with the cloud copy. Returns false if there is none.
   Future<bool> restore() async {
     state = CloudState(email: state.email, lastSync: state.lastSync, busy: true);
+    _svc.allowUi = true;
     try {
       final json = await _svc.download();
       if (json != null) await ref.read(opsProvider).restoreJson(json);
@@ -97,16 +95,18 @@ class CloudNotifier extends Notifier<CloudState> {
     _timer = Timer(const Duration(seconds: 8), uploadNow);
   }
 
-  Future<void> uploadNow() async {
+  Future<void> uploadNow({bool manual = false}) async {
     if (!state.signedIn) return;
     state = CloudState(email: state.email, lastSync: state.lastSync, busy: true);
+    _svc.allowUi = manual;
     try {
       await _svc.upload(await ref.read(opsProvider).backupJson());
       final now = DateTime.now();
       await ref.read(prefsProvider).setInt(_prefLast, now.millisecondsSinceEpoch);
       state = CloudState(email: state.email, lastSync: now);
     } catch (e) {
-      state = CloudState(email: state.email, lastSync: state.lastSync, error: '$e');
+      final quiet = !manual && e is StateError && e.message == 'needs-auth';
+      state = CloudState(email: state.email, lastSync: state.lastSync, error: quiet ? null : '$e');
     }
   }
 }

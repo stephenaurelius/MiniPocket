@@ -217,7 +217,7 @@ class SettingsPage extends ConsumerWidget {
           child: ListTile(
             leading: const Icon(Icons.account_balance_wallet_rounded),
             title: const Text('MiniPocket'),
-            subtitle: Text('${context.tr('version')} 1.4.1 · ${context.tr('offline_note')}'),
+            subtitle: Text('${context.tr('version')} 1.4.2 · ${context.tr('offline_note')}'),
           ),
         ),
       ]),
@@ -392,7 +392,27 @@ class ExchangeRatesPage extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(context.tr('exchange_rates'))),
       body: ListView(padding: const EdgeInsets.all(16), children: [
-        Text(context.tr('exchange_rates_hint'), style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+        Card(
+          child: Column(children: [
+            SwitchListTile(
+              title: Text(context.tr('auto_rates')),
+              subtitle: Text(s.ratesUpdated == 0
+                  ? context.tr('exchange_rates_hint')
+                  : '${context.tr('rates_updated')}: ${DateTime.fromMillisecondsSinceEpoch(s.ratesUpdated).toString().substring(0, 16)}'),
+              value: s.autoRates,
+              onChanged: ref.read(settingsProvider.notifier).setAutoRates,
+            ),
+            ListTile(
+              leading: const Icon(Icons.refresh_rounded),
+              title: Text(context.tr('update_rates_now')),
+              onTap: () async {
+                final ok = await ref.read(settingsProvider.notifier).refreshRates(force: true);
+                if (context.mounted) snack(context, context.tr(ok ? 'rates_ok' : 'rates_fail'));
+              },
+            ),
+          ]),
+        ),
+        const SizedBox(height: 12),
         const SizedBox(height: 12),
         if (used.isEmpty) EmptyView(icon: Icons.currency_exchange_rounded, title: context.tr('no_foreign_accounts')),
         for (final code in used)
@@ -466,7 +486,7 @@ class _CloudTile extends ConsumerWidget {
         onTap: c.busy
             ? null
             : () async {
-                await n.uploadNow();
+                await n.uploadNow(manual: true);
                 if (context.mounted) snack(context, context.tr('done'));
               },
       ),

@@ -25,6 +25,7 @@ class _MiniPocketAppState extends ConsumerState<MiniPocketApp> with WidgetsBindi
     Future.microtask(() {
       ref.read(opsProvider).processRecurring();
       ref.read(notifProvider.notifier).sync();
+      ref.read(settingsProvider.notifier).refreshRates();
     });
   }
 
@@ -41,6 +42,7 @@ class _MiniPocketAppState extends ConsumerState<MiniPocketApp> with WidgetsBindi
     } else if (state == AppLifecycleState.resumed) {
       ref.read(opsProvider).processRecurring();
       ref.read(notifProvider.notifier).sync();
+      ref.read(settingsProvider.notifier).refreshRates();
     }
   }
 

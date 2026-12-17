@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/money.dart';
@@ -29,6 +30,8 @@ class Settings {
   final int accent;
   final String? pinHash;
   final Map<String, double> rates; // custom USD value of 1 unit per currency
+  final bool autoRates;
+  final int ratesUpdated;
 
   const Settings({
     required this.theme,
@@ -41,6 +44,8 @@ class Settings {
     required this.accent,
     required this.pinHash,
     this.rates = const {},
+    this.autoRates = true,
+    this.ratesUpdated = 0,
   });
 }
 
@@ -73,6 +78,8 @@ class SettingsNotifier extends Notifier<Settings> {
       accent: _p.getInt('accent') ?? 0xFF0F9D7A,
       pinHash: _p.getString('pin'),
       rates: _loadRates(_p.getString('rates')),
+      autoRates: _p.getBool('autoRates') ?? true,
+      ratesUpdated: _p.getInt('ratesUpdated') ?? 0,
     );
   }
 
@@ -88,6 +95,8 @@ class SettingsNotifier extends Notifier<Settings> {
     String? pinHash,
     bool clearPin = false,
     Map<String, double>? rates,
+    bool? autoRates,
+    int? ratesUpdated,
   }) =>
       Settings(
         theme: theme ?? state.theme,
@@ -100,6 +109,8 @@ class SettingsNotifier extends Notifier<Settings> {
         accent: accent ?? state.accent,
         pinHash: clearPin ? null : (pinHash ?? state.pinHash),
         rates: rates ?? state.rates,
+        autoRates: autoRates ?? state.autoRates,
+        ratesUpdated: ratesUpdated ?? state.ratesUpdated,
       );
 
   void setTheme(ThemeMode m) {
@@ -131,6 +142,40 @@ class SettingsNotifier extends Notifier<Settings> {
     }
     _p.setString('rates', jsonEncode(m));
     state = _copy(rates: m);
+  }
+
+  void setAutoRates(bool v) {
+    _p.setBool('autoRates', v);
+    state = _copy(autoRates: v);
+    if (v) refreshRates(force: true);
+  }
+
+  /// Downloads current exchange rates (at most every 12h unless forced). Returns true on success.
+  Future<bool> refreshRates({bool force = false}) async {
+    if (!force) {
+      if (!state.autoRates) return false;
+      final age = DateTime.now().millisecondsSinceEpoch - state.ratesUpdated;
+      if (age < const Duration(hours: 12).inMilliseconds) return false;
+    }
+    try {
+      final r = await http.get(Uri.https('open.er-api.com', '/v6/latest/USD')).timeout(const Duration(seconds: 15));
+      if (r.statusCode != 200) return false;
+      final data = jsonDecode(r.body) as Map;
+      if (data['result'] != 'success') return false;
+      final per = data['rates'] as Map;
+      final m = Map<String, double>.from(state.rates);
+      for (final code in defaultUsdRates.keys) {
+        final v = (per[code] as num?)?.toDouble();
+        if (v != null && v > 0) m[code] = 1 / v;
+      }
+      final now = DateTime.now().millisecondsSinceEpoch;
+      _p.setString('rates', jsonEncode(m));
+      _p.setInt('ratesUpdated', now);
+      state = _copy(rates: m, ratesUpdated: now);
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   void setAccent(int c) {
