@@ -25,6 +25,7 @@ class _MiniPocketAppState extends ConsumerState<MiniPocketApp> with WidgetsBindi
     Future.microtask(() {
       ref.read(opsProvider).processRecurring();
       ref.read(notifProvider.notifier).sync();
+      ref.read(notifProvider.notifier).startPolling();
       ref.read(settingsProvider.notifier).refreshRates();
       ref.read(cloudProvider.notifier).checkDue();
     });

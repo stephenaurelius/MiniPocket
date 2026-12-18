@@ -31,6 +31,7 @@ class MainActivity : FlutterFragmentActivity() {
                         )
                         result.success(null)
                     }
+                    "added" -> result.success(AutoAdd.takeAdded(this))
                     "drain" -> result.success(NotifStore.drain(this))
                     else -> result.notImplemented()
                 }

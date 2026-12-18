@@ -13,8 +13,10 @@ class NotifListener : NotificationListenerService() {
         val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
             ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString() ?: ""
         if (title.isBlank() && text.isBlank()) return
+        val id = "${sbn.key}|${sbn.postTime}"
+        if (AutoAdd.tryAdd(applicationContext, id, title, text, sbn.postTime)) return
         val item = JSONObject()
-            .put("id", "${sbn.key}|${sbn.postTime}")
+            .put("id", id)
             .put("pkg", sbn.packageName)
             .put("title", title)
             .put("text", text)

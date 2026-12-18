@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -55,8 +56,16 @@ class NotifNotifier extends Notifier<NotifState> {
     return (bca.isEmpty ? accs.first : bca.first).id;
   }
 
+  /// Persists the resolved account so the native service can auto-add while the app is closed.
+  void _rememberAccount() {
+    final acc = defaultAccount();
+    final p = ref.read(prefsProvider);
+    if (acc != null && p.getInt('notif_account') != acc) p.setInt('notif_account', acc);
+  }
+
   void setAuto(bool v) {
     ref.read(prefsProvider).setBool('notif_auto', v);
+    if (v) _rememberAccount();
     state = state.copy(auto: v);
     if (v) sync();
   }
@@ -84,41 +93,61 @@ class NotifNotifier extends Notifier<NotifState> {
     if (Platform.isAndroid) await _channel.invokeMethod('openAppInfo');
   }
 
+  bool _busy = false;
+  Timer? _poll;
+
+  /// Checks for new captures every few seconds while the app process is alive.
+  void startPolling() {
+    _poll ??= Timer.periodic(const Duration(seconds: 6), (_) => sync());
+    ref.onDispose(() => _poll?.cancel());
+  }
+
   /// Pulls captured notifications from the native service and queues or adds them.
   Future<void> sync() async {
-    if (!Platform.isAndroid) return;
+    if (!Platform.isAndroid || _busy) return;
+    _busy = true;
     try {
       final enabled = await _channel.invokeMethod<bool>('isEnabled') ?? false;
+      await ref.read(accountsProvider.future);
+      if (state.auto) _rememberAccount();
+      final added = await _channel.invokeMethod<int>('added') ?? 0;
+      if (added > 0) ref.read(dataVersionProvider.notifier).bump();
       final raw = await _channel.invokeMethod<String>('drain') ?? '[]';
       final known = state.pending.map((e) => e.id).toSet();
-      final found = <PendingNotif>[];
+      final queue = [...state.pending];
       for (final e in jsonDecode(raw) as List) {
         final m = e as Map<String, dynamic>;
         final id = m['id'] as String;
         if (known.contains(id)) continue;
         final n = parseBankNotification(id, (m['title'] ?? '') as String, (m['text'] ?? '') as String,
             DateTime.fromMillisecondsSinceEpoch((m['time'] as num).toInt()));
-        if (n != null) found.add(n);
+        if (n != null) queue.add(n);
       }
-      var queue = [...state.pending];
-      final acc = defaultAccount();
-      for (final n in found) {
-        if (state.auto && acc != null) {
-          await ref.read(opsProvider).saveTxn(Txn(
-                type: n.type,
-                amount: n.amount,
-                accountId: acc,
-                note: n.note,
-                date: n.time,
-              ));
-        } else {
-          queue.add(n);
-        }
-      }
-      queue.sort((a, b) => b.time.compareTo(a.time));
+      // Persist first so nothing is lost if saving fails part-way.
       state = state.copy(pending: queue, enabled: enabled);
       _persist();
-    } catch (_) {}
+      final acc = defaultAccount();
+      if (state.auto && acc != null) {
+        for (final n in [...queue]) {
+          try {
+            await ref.read(opsProvider).saveTxn(Txn(
+                  type: n.type,
+                  amount: n.amount,
+                  accountId: acc,
+                  note: n.note,
+                  date: n.time,
+                ));
+          } catch (_) {
+            continue;
+          }
+          state = state.copy(pending: state.pending.where((e) => e.id != n.id).toList());
+          _persist();
+        }
+      }
+    } catch (_) {
+    } finally {
+      _busy = false;
+    }
   }
 }
 
